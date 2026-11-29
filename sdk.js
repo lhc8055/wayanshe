@@ -268,9 +268,9 @@
       var glmQs = '?q=' + encodeURIComponent(en) + '&w=' + w + '&h=' + h;
 
       var roads = [
-        function (signal) { return req(direct, { extSignal: signal }, 60000); },
-        function (signal) { return req(BACKENDS[0] + '/image' + beQs, { extSignal: signal }, 60000); },
-        function (signal) { return req(BACKENDS[0] + '/img' + glmQs, { extSignal: signal }, 75000); }
+        function (signal) { return req(direct, { extSignal: signal }, 20000); },
+        function (signal) { return req(BACKENDS[0] + '/image' + beQs, { extSignal: signal }, 20000); },
+        function (signal) { return req(BACKENDS[0] + '/img' + glmQs, { extSignal: signal }, 20000); }
       ];
 
       var got = null;
@@ -308,6 +308,53 @@
         } catch (e2) {}
       }
       throw new Error('画图通道都在忙，稍后再来');
+    },
+
+    /* ---------- 生图调度：日日新优先，大尺度/失败回落免费池，硬性 18 秒 ---------- */
+    imageSmart: async function (text, opt) {
+      opt = opt || {};
+      var BUDGET = opt.timeout || 12000;   // 最长等 12 秒，超了立刻给提示
+      var adult = /(裸|裸露|色情|成人|露点|内衣|性感|大尺度|情色|nsfw|nude|naked|porn|hentai|bikini|lingerie)/i.test(text);
+      var prompt = String(text)
+        .replace(/^(帮我|请|给我|麻烦你?|能不能|可以)?\s*(画|绘制|绘图|生成|做|来|出|整)\s*(一?张|一?幅|一?个|一?只)?\s*/i, '')
+        .replace(/(图片|图|画)$/, '').trim() || String(text);
+
+      var flow = async function () {
+        if (!adult) {
+          try {
+            var got = await backendCall(function (b) {
+              return req(b + '/img', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Awu-Uid': uid() },
+                body: JSON.stringify({ prompt: prompt, size: opt.size, style: opt.style })
+              }, 15000);
+            });
+            var r = got.resp, j = null;
+            try { j = await r.json(); } catch (e) {}
+            if (j && j.ok && j.url) {
+              return { url: j.url, temp: true, note: j.note || '这张图是临时链接，喜欢就长按保存～', provider: 'sensenova', prompt: j.prompt };
+            }
+            if (j && j.error === 'blocked') {
+              return { blocked: true, message: j.message || '这个画面我这边画不出来哦，换个描述我再试试～' };
+            }
+          } catch (e) {}
+        }
+        try {
+          var u = await AwuAI.image(prompt, { width: opt.width, height: opt.height, noRetry: true });
+          return { url: u, temp: false, provider: adult ? 'free-adult' : 'pollinations' };
+        } catch (e2) {
+          return { failed: true, message: '生图暂时出错了，稍后再试试～' };
+        }
+      };
+
+      var timeoutP = new Promise(function (res) {
+        setTimeout(function () {
+          res({ failed: true, timedOut: true, message: '生图暂时出错了，稍后再试试～' });
+        }, BUDGET);
+      });
+
+      try { return await Promise.race([flow(), timeoutP]); }
+      catch (e) { return { failed: true, message: '生图暂时出错了，稍后再试试～' }; }
     },
 
     /* ---------- ② OVO（三路并行：直连 / 机房 / 无审查通道） ---------- */
