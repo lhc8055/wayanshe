@@ -64,8 +64,11 @@ header{position:relative;z-index:5;flex:none;display:flex;align-items:center;gap
 .ttl em{font:600 9px var(--en);font-style:normal;letter-spacing:.32em;color:var(--dim);margin-top:6px}
 .live{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--mut);transition:color .4s}
 .live i{width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 10px #fbbf24;transition:background .4s,box-shadow .4s;animation:pulse 1.6s ease-in-out infinite}
-.live[data-s=ok] i{background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 2.4s ease-in-out infinite}
-.live[data-s=off] i{animation:none}
+.live[data-s=ok]{color:#22c55e}
+.live[data-s=ok] i{background:#22c55e;box-shadow:0 0 10px #22c55e;animation:pulse 2.4s ease-in-out infinite}
+.live[data-s=off]{color:#ef4444}
+.live[data-s=off] i{background:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.85);animation:none}
+.live[data-s=wait]{color:#fbbf24}
 @keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
 
 /* ---------- 消息区 ---------- */
@@ -237,7 +240,11 @@ html.embed .amb{display:none}
      对接网站：嵌在 iframe 里时，关闭会向父页面发 postMessage({type:'awu-ai-close'})；
      同页嵌入时监听 window 的 'awu-ai-close' 事件即可。独立打开则返回上一页。 */
   var sheet = $('#sheet'), scrim = $('#scrim'), closing = false;
-  function openSheet() { closing = false; requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.add('on'); scrim.classList.add('on'); }); }); }
+  function openSheet() {
+    closing = false;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.add('on'); scrim.classList.add('on'); }); });
+    if (liveEl && liveEl.dataset.s === 'ok') setTimeout(greet, 260);
+  }
   function closeSheet() {
     if (closing) return; closing = true;
     sheet.classList.remove('drag'); sheet.style.transform = ''; sheet.classList.remove('on'); scrim.classList.remove('on');
@@ -311,8 +318,7 @@ html.embed .amb{display:none}
   if (window.KB) {
     KB.load('./faq.json').then(function (n) { window.KB.__ready = n > 0; }).catch(function () { window.KB.__ready = false; });
   }
-  /* 兜底：4 秒还没连上也让影崽先开口，不让玩家对着空屏 */
-  setTimeout(greet, 4000);
+  /* 开场白只在「已连接」时发（由 setLive('ok') 触发），未连接不冒充在线 */
   window.addEventListener('resize', function () { setTimeout(stick, 380); });
   if (EMB) window.parent.postMessage({ type: 'awu-ai-ready' }, '*'); else openSheet();
 
