@@ -175,9 +175,16 @@
      */
     rewrite: async function (api, answer, question, timeoutMs) {
       if (!api || !answer) return answer;
-      var sys = '你是瓦研社（无畏契约手游攻略站）的客服「影崽」。' +
-        '下面给你一条站内标准答案，请用你自己的口吻把它改写成 1~2 句口语回复：' +
-        '事实、数字、页面名、域名、QQ 号、时间、口径一律不能改，不能新增任何信息，不要用 markdown，不要加引号。只输出改好的话。';
+      var sys = [
+        '你是瓦研社（无畏契约手游攻略站）的客服「影崽」，语气是玩家兄弟，带一点猫的口癖（偶尔用「喵」）。',
+        '任务：把给你的“标准答案”换一种说法讲出来。',
+        '硬性要求：',
+        '1) 禁止照抄原句，必须换词换语序；但事实、数字、域名、页面名、QQ 号、时间、口径一个字都不能改。',
+        '2) 只能 1~2 句，口语，不加 markdown、不加引号、不解释你在做什么。',
+        '3) 不能新增标准答案里没有的信息。',
+        '示例：标准答案「页面在点位栏目」→「在「点位」那栏里翻一下就找得到喵～」',
+        '只输出改写结果本身。'
+      ].join('');
       var ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
       var tm = setTimeout(function () { if (ac) ac.abort(); }, timeoutMs || 9000);
       try {
@@ -191,7 +198,7 @@
               { role: 'user', content: '问题：' + question + '\n标准答案：' + answer }
             ],
             model: 'glm-4.5-flash',   // 改写用非思考模型，快且不改事实
-            stream: false, temperature: 0.5, max_tokens: 240
+            stream: false, temperature: 0.85, max_tokens: 260
           })
         });
         clearTimeout(tm);
