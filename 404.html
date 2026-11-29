@@ -2656,6 +2656,8 @@ html.wysPetOpen #wysPetLayer{z-index:207}
 #wysPetBack.on{display:flex}
 @media (max-width:760px){#wysPetBack{bottom:calc(100px + var(--safeB,0px))}}
 @media (prefers-reduced-motion:reduce){#wysPetZzz.on{animation:none}#wysPet{transition:none}#wysPetMenu,#wysPetMenuList,#wysPetShade{transition:none}}
+html.wys-ai-open,html.wys-ai-open body{overflow:hidden!important;overscroll-behavior:none!important;touch-action:none}
+html.wys-ai-open #wysPetLayer,html.wys-ai-open #wysPetShade{pointer-events:none!important}
 </style>
 <script>
 /* AI 向导 · 对接
@@ -2672,13 +2674,18 @@ html.wysPetOpen #wysPetLayer{z-index:207}
     F.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300;background:transparent;color-scheme:dark;visibility:hidden;pointer-events:none';
     document.body.appendChild(F);
   }
+  function lock(on) {
+    document.documentElement.classList.toggle('wys-ai-open', !!on);
+  }
   function hide() {
     if (!F) return;
     F.style.visibility = 'hidden'; F.style.pointerEvents = 'none'; F.setAttribute('aria-hidden', 'true');
+    lock(false);
   }
   function show() {
     clearTimeout(tm);
     F.style.visibility = 'visible'; F.style.pointerEvents = 'auto'; F.removeAttribute('aria-hidden');
+    lock(true);
     try { F.contentWindow.postMessage({ type: 'awu-ai-open' }, '*'); } catch (e) {}
   }
   function open() {
@@ -2688,6 +2695,7 @@ html.wysPetOpen #wysPetLayer{z-index:207}
     tm = setTimeout(function () {                 // 4 秒还没就绪（ai.html 缺失 / 网络差）：放弃并允许下次重试
       if (ready) return;
       want = false; if (F) { F.remove(); F = null; }
+      lock(false);
     }, 4000);
   }
   window.addEventListener('message', function (e) {
