@@ -605,7 +605,7 @@ html.embed .amb{display:none}
       if (r.route === 'image') {
         if (r.imageNote && !ai.body.querySelector('.note')) addNote(ai.body, r.imageNote, true);
         if (!r.imageUrl) {
-          addNote(ai.body, '这张没画出来，可能通道刚忙了一下，我换个种子再试？');
+          addNote(ai.body, r.text || '生图暂时出错了，稍后再试试～');
           addRetry(ai.body, function () { send(text); });
         }
         history.push({ role: 'user', content: text });
