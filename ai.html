@@ -513,6 +513,29 @@ html.embed .amb{display:none}
     };
   }
 
+  /* ---------- 逐字打字（命中题库时用，模拟 AI 输出节奏） ---------- */
+  function typeOut(body, text, done) {
+    var div = document.createElement('div');
+    div.className = 'text';
+    var caret = document.createElement('span');
+    caret.className = 'caret';
+    body.appendChild(div);
+    body.appendChild(caret);
+    var n = text.length, i = 0;
+    var step = n > 160 ? 14 : (n > 60 ? 22 : 34);   // 长文快一点，短梗慢一点
+    var tm = setInterval(function () {
+      i += 1;
+      div.textContent = text.slice(0, i);
+      try { stick(); } catch (e) {}
+      if (i >= n) {
+        clearInterval(tm);
+        if (caret.parentNode) caret.remove();
+        if (done) done();
+      }
+    }, step);
+    return function () { clearInterval(tm); div.textContent = text; if (caret.parentNode) caret.remove(); };
+  }
+
   /* ---------- 主流程 ---------- */
   function setBusy(b) {
     busy = b; sendBtn.disabled = b; sendBtn.classList.toggle('busy', b);
@@ -532,22 +555,24 @@ html.embed .amb{display:none}
       history.push({ role: 'user', content: text });
       history.push({ role: 'assistant', content: kbHit.entry.a });
       var GLM_API = 'https://jsrxbpysgaywdhnntqnl.supabase.co/functions/v1/awu-api/glm';
-      (window.KB && KB.rewrite ? KB.rewrite(GLM_API, kbHit.entry.a, text, 9000) : Promise.resolve(kbHit.entry.a))
-        .then(function (out) {
+      var fixed = kbHit.entry.fixed === true;
+      var thinkDelay = 350 + Math.random() * 450;     // 先"想"一会儿，再开始打字
+      setTimeout(function () {
+        if (fixed) {
           if (Tk) { Tk.stop(); Tk = null; }
-          var div = document.createElement('div');
-          div.className = 'text';
-          div.textContent = out;
-          aiKb.body.appendChild(div);
-          try { stick(); } catch (e) {}
-        })
-        .catch(function () {
-          if (Tk) { Tk.stop(); Tk = null; }
-          var div = document.createElement('div');
-          div.className = 'text';
-          div.textContent = kbHit.entry.a;
-          aiKb.body.appendChild(div);
-        });
+          typeOut(aiKb.body, kbHit.entry.a);
+          return;
+        }
+        (window.KB && KB.rewrite ? KB.rewrite(GLM_API, kbHit.entry.a, text, 9000) : Promise.resolve(kbHit.entry.a))
+          .then(function (out) {
+            if (Tk) { Tk.stop(); Tk = null; }
+            typeOut(aiKb.body, out);
+          })
+          .catch(function () {
+            if (Tk) { Tk.stop(); Tk = null; }
+            typeOut(aiKb.body, kbHit.entry.a);
+          });
+      }, thinkDelay);
       return;
     }
 
