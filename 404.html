@@ -2,6 +2,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -2648,12 +2649,58 @@ html.wysPetOpen #wysPetLayer{z-index:207}
 #wysPetMenu.open #wysPetMenuList{opacity:1;transform:none;transition-delay:.1s}
 #wysPetMenu button{appearance:none;border:1px solid transparent;background:transparent;color:#d8d8e2;height:34px;padding:0 10px;border-radius:9px;font-size:12px;text-align:left;cursor:pointer;font-family:inherit;white-space:nowrap;flex:0 0 auto}
 #wysPetMenu button:hover,#wysPetMenu button:active{background:rgba(255,255,255,.09)}
+#wysPetMenu button.ai{color:#ff6b7d;font-weight:700;letter-spacing:.06em;display:flex;align-items:center;gap:7px}
+#wysPetMenu button.ai:before{content:"";width:6px;height:6px;border-radius:50%;background:#ff3b52;box-shadow:0 0 8px #ff3b52;flex:none}
+#wysPetMenu button.ai:hover,#wysPetMenu button.ai:active{background:rgba(255,59,82,.14)}
 #wysPetBack{position:fixed;right:12px;bottom:calc(86px + var(--safeB,0px));z-index:46;display:none;align-items:center;justify-content:center;width:52px;height:52px;padding:0;border:0;background:none;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
 #wysPetBack img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #wysPetBack.on{display:flex}
 @media (max-width:760px){#wysPetBack{bottom:calc(100px + var(--safeB,0px))}}
 @media (prefers-reduced-motion:reduce){#wysPetZzz.on{animation:none}#wysPet{transition:none}#wysPetMenu,#wysPetMenuList,#wysPetShade{transition:none}}
 </style>
+<script>
+/* AI 向导 · 对接
+ * 宠物菜单的“智能领航”调用 window.wysAI.open()。AI 页面（ai.html，需与本页同目录，且同目录有 sdk.js）放在一个全屏透明 iframe 里：
+ * 页面空闲时预加载，点开瞬间就能滑出；关闭只是隐藏，对话记录保留。iframe 与主站样式 / 脚本互不干扰。
+ * 通信：子页就绪 → {type:'awu-ai-ready'}；主站要它打开 → {type:'awu-ai-open'}；它关闭完 → {type:'awu-ai-close'}。 */
+(function () {
+  var F = null, ready = false, want = false, tm = 0, SRC = 'ai.html';
+  function make() {
+    if (F) return;
+    F = document.createElement('iframe');
+    F.id = 'wysAIFrame'; F.src = SRC; F.title = 'AI 助手'; F.setAttribute('aria-hidden', 'true');
+    F.setAttribute('allowtransparency', 'true');
+    F.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:300;background:transparent;color-scheme:dark;visibility:hidden;pointer-events:none';
+    document.body.appendChild(F);
+  }
+  function hide() {
+    if (!F) return;
+    F.style.visibility = 'hidden'; F.style.pointerEvents = 'none'; F.setAttribute('aria-hidden', 'true');
+  }
+  function show() {
+    clearTimeout(tm);
+    F.style.visibility = 'visible'; F.style.pointerEvents = 'auto'; F.removeAttribute('aria-hidden');
+    try { F.contentWindow.postMessage({ type: 'awu-ai-open' }, '*'); } catch (e) {}
+  }
+  function open() {
+    want = true; make();
+    if (ready) { show(); return; }
+    clearTimeout(tm);
+    tm = setTimeout(function () {                 // 4 秒还没就绪（ai.html 缺失 / 网络差）：放弃并允许下次重试
+      if (ready) return;
+      want = false; if (F) { F.remove(); F = null; }
+    }, 4000);
+  }
+  window.addEventListener('message', function (e) {
+    if (!F || e.source !== F.contentWindow || !e.data) return;
+    if (e.data.type === 'awu-ai-ready') { ready = true; if (want) show(); }
+    else if (e.data.type === 'awu-ai-close') { want = false; hide(); }
+  });
+  window.wysAI = { open: open };
+  /* 页面空闲后预加载（不抢首屏） */
+  addEventListener('load', function () { setTimeout(function () { if (!F) make(); }, 4500); }, { once: true });
+})();
+</script>
 <script>
 /* 幽影小猫 · 站内搭件
  *  spritesheet.webp = 1536×1872，8 列 × 9 行，单帧 192×208
@@ -2707,7 +2754,7 @@ html.wysPetOpen #wysPetLayer{z-index:207}
       '<button data-act="jump">跳一下</button>' +
       '<button data-act="wave">挥挥手</button>' +
       '<button data-act="sleep">睡一会</button>' +
-      '<button data-act="hide">隐藏宠物</button>' +
+      '<button data-act="ai" class="ai">智能领航</button>' +
     '</div>';
   anchor.appendChild(menu);
   var back = document.createElement('button');
@@ -2740,8 +2787,8 @@ html.wysPetOpen #wysPetLayer{z-index:207}
   var lastFrame = 0, rafId = 0, running = false, inited = false;
   var painted = { row: -1, frame: -1 };
   var transformDirty = true;
-  var menuOpen = false, suppressTap = false;
-  var hidden = lsGet('wys_pet_hidden') === '1';
+  var menuOpen = false, suppressTap = false, menuWasOpen = false;
+  var hidden = false; lsSet('wys_pet_hidden', '0');   // 已取消“隐藏宠物”：清掉旧的隐藏标记，免得老用户的宠物一直藏着
   var enter = null;                      // {from,to,y,t0,dur}
 
   function viewW() { return document.documentElement.clientWidth || window.innerWidth || 0; }
@@ -2857,7 +2904,7 @@ html.wysPetOpen #wysPetLayer{z-index:207}
     if (!enter) return;
     pos.x = enter.to; pos.y = enter.y; enter = null;
     transformDirty = true; applyTransform();
-    setState('idle', true);
+    setState('idle', true); savePos();
   }
 
   /* ---------- 抛掷物理 ---------- */
@@ -2932,6 +2979,7 @@ html.wysPetOpen #wysPetLayer{z-index:207}
   /* ---------- 指针交互（仅宠物自身） ---------- */
   function onDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    menuWasOpen = menuOpen;               // 菜单已开时再点宠物＝收起，不再重开
     closeMenu();
     if (enter) finishEntrance();          // 出场中一碰就直接落位
     wake(true);
@@ -2944,13 +2992,13 @@ html.wysPetOpen #wysPetLayer{z-index:207}
     pet.classList.add('dragging');
     try { pet.setPointerCapture(e.pointerId); } catch (err) {}
     clearTimeout(longTimer);
-    longTimer = setTimeout(function () {
+    longTimer = setTimeout(function () {        // 长按 ＝ 摸头
       if (dragging && !moved) {
         dragging = false;
         pet.classList.remove('dragging');
-        goSleep();
+        patHead();
       }
-    }, 700);
+    }, 450);
   }
   function onMove(e) {
     if (!dragging) return;
@@ -3003,28 +3051,37 @@ html.wysPetOpen #wysPetLayer{z-index:207}
       if (Math.abs(v.x) + Math.abs(v.y) > 300) say(pick(['哇——', '放开我！', '飞起！']), 900);
     } else onTap();
   }
+  /* 单击 ＝ 弹出菜单；双击 ＝ 撒腿跑到另一侧；长按 ＝ 摸头 */
   function onTap() {
     var now = performance.now();
     lastInput = now;
-    if (reduced) { say(pick(['喵～', '嗯？', '在呢']), 1000); return; }
-    if (now - lastTap < 300) {
-      clearTimeout(tapTimer); lastTap = -1e9; tapStreak = 0;
-      setState('running', true); say('跑给你看！', 900);
+    if (menuWasOpen) { menuWasOpen = false; lastTap = -1e9; return; }
+    if (now - lastTap < 320) {                       // 双击
+      clearTimeout(tapTimer); lastTap = -1e9;
+      runAcross();
       return;
     }
-    if (now - lastTap > 700) tapStreak = 0;
-    lastTap = now; tapStreak++;
-    if (tapStreak >= 5) {
-      tapStreak = 0;
-      setState('failed', true); say('别戳了！', 1200);
-      return;
-    }
+    lastTap = now;
     clearTimeout(tapTimer);
-    tapTimer = setTimeout(function () {
-      if (performance.now() - lastTap < 260) return;
-      setState(Math.random() < 0.5 ? 'waving' : 'review', true);
-      say(pick(['喵～', '摸头要轻一点', '嗯？', '再摸一下']), 1100);
-    }, 260);
+    tapTimer = setTimeout(function () {              // 等一等：不是双击才开菜单
+      if (!dragging && !enter && !airborne) openMenu();
+    }, 330);
+  }
+  function patHead() {
+    suppressTap = true; lastInput = performance.now();
+    clearTimeout(tapTimer);
+    if (sleeping) wake(true);
+    setState('review', true);
+    say(pick(['好舒服～', '再摸摸嘛', '呼噜呼噜…', '嘿嘿']), 1400);
+  }
+  function runAcross() {
+    if (reduced) { setState('jumping', true); return; }
+    wake(true); closeMenu();
+    var dest = pos.x > maxX() / 2 ? 6 : maxX(), dist = Math.abs(dest - pos.x);
+    if (dist < 40) { setState('jumping', true); say('跑不动了～', 900); return; }
+    enter = { from: pos.x, to: dest, y: pos.y, t0: performance.now(), dur: Math.max(0.8, Math.min(1.8, dist / 320)) };
+    setState(dest < pos.x ? 'runLeft' : 'runRight', true);
+    say('冲呀～', 900);
   }
 
   /* ---------- 菜单：贴着宠物上方弹出，不遮住宠物、不被底部导航裁掉 ---------- */
@@ -3097,7 +3154,7 @@ html.wysPetOpen #wysPetLayer{z-index:207}
     window.addEventListener('pointermove', onMove, { passive: true });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-    pet.addEventListener('contextmenu', function (e) { e.preventDefault(); openMenu(); });
+    pet.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // 长按不再弹系统菜单
     document.addEventListener('pointerdown', function (e) {
       if (!menu.contains(e.target) && e.target !== pet && e.target !== shade) closeMenu();
     }, true);
@@ -3110,7 +3167,7 @@ html.wysPetOpen #wysPetLayer{z-index:207}
       if (act === 'jump') setState('jumping', true);
       if (act === 'wave') setState('waving', true);
       if (act === 'sleep') goSleep();
-      if (act === 'hide') setHidden(true);
+      if (act === 'ai') { setState('waving', true); say('我来帮你～', 1000); if (window.wysAI) window.wysAI.open(); }
     });
     /* 点在遮罩上才关（用 click，避免 pointerdown 先关掉导致这一下漏到下面的按钮） */
     shade.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeMenu(); });
