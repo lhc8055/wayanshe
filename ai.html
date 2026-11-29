@@ -201,8 +201,8 @@ html.embed .amb{display:none}
 </footer>
 </section>
 
-<script src="./sdk.js"></script>
-<script src="./kb.js"></script>
+<script src="./sdk.js?v=20261129e"></script>
+<script src="./kb.js?v=20261129e"></script>
 <script>
 (function () {
   'use strict';
@@ -400,6 +400,9 @@ html.embed .amb{display:none}
       return route === 'image'
         ? '画图的工作台这会儿有点忙，' + (sec ? '大约还要 ' + sec + ' 秒' : '稍微等一下') + '就轮到你～ 我先帮你占着位置，等下来画。'
         : '这个通道正在排队，' + (sec ? '大概 ' + sec + ' 秒' : '一小会儿') + '就能接上，我帮你盯着。';
+    }
+    if (/生图|画图|画不出|图片/.test(m)) {
+      return '图画到一半卡住了，这次没成功～ 稍等一下再让我画一次，或者把描述换得具体点（比如加个风格、加个场景）。';
     }
     if (/排队中|busy/.test(m)) {
       return '这个通道现在正好在排队，' + (sec ? '大概 ' + sec + ' 秒' : '一小会儿') +
