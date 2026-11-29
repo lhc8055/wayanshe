@@ -230,6 +230,23 @@
     return answer;
   }
 
+  /* 逐字打字（命中题库时用） */
+  function typeOut(text, done) {
+    var d = document.createElement('div');
+    d.className = 'm a';
+    var who = document.createElement('div'); who.className = 'who'; who.textContent = '影崽';
+    var body2 = document.createElement('div');
+    d.appendChild(who); d.appendChild(body2);
+    logBox.appendChild(d);
+    var n = text.length, i = 0;
+    var step = n > 160 ? 14 : (n > 60 ? 22 : 34);
+    var tm = setInterval(function () {
+      i += 1; body2.textContent = text.slice(0, i);
+      logBox.scrollTop = logBox.scrollHeight;
+      if (i >= n) { clearInterval(tm); if (done) done(); }
+    }, step);
+  }
+
   async function send(text) {
     text = (text || input.value).trim();
     if (!text || busy) return;
@@ -239,12 +256,14 @@
     var hit = match(text);
     if (hit) {
       var tw = typing();
-      var rewritten = hit.a;
-      try {
-        rewritten = await KBrewrite(hit.a, text);
-      } catch (e) {}
-      tw.remove();
-      bubble('a', rewritten);
+      var thinkDelay = 350 + Math.random() * 450;
+      setTimeout(async function () {
+        tw.remove();
+        if (hit.fixed) { typeOut(hit.a); return; }     // 梗条目：原文直出
+        var out = hit.a;
+        try { out = await KBrewrite(hit.a, text); } catch (e) {}
+        typeOut(out);
+      }, thinkDelay);
       return;
     }
 
