@@ -214,7 +214,7 @@ html.embed .amb{display:none}
   var ROUTE_LABEL = { image: '生图', chat: '对话', agnes: '深度', uncensored: '放开聊', kb: '客服' };
 
   /* ---------- 影崽：开场白（连上就发一次） ---------- */
-  var GREETING = '暗影就位，我是瓦研社 AI「影崽」。查地图、找点位、问功能，随时开口。';
+  var GREETING = '你好呀！我是影崽～瓦研社的暗影小宠物！查询点位、翻看地图、摸索网站功能，还有别的问题，都尽管来找我！';
   var greeted = false;
   function greet() {
     if (greeted) return;
@@ -226,8 +226,8 @@ html.embed .amb{display:none}
   }
 
   /* ---------- 影崽人格 + 知识库注入 ---------- */
-  var PERSONA = '你是瓦研社（无畏契约手游攻略站）的 AI「影崽」，像个老玩家带新人：说话简短、干脆、带点战术味，别用 markdown 大标题。' +
-    '你负责：查地图、找点位、讲特工技能、讲皮肤排名、解释站内功能。';
+  var PERSONA = '你是瓦研社（无畏契约手游攻略站）的暗影小宠物「影崽」，说话可爱、温柔、简短，带一点幽影的暗影氛围（偶尔“喵”一下也可以），别用 markdown 大标题。' +
+    '你负责：查地图、找点位、讲特工技能、讲皮肤排名、解释站内功能；用户要画图时会自动出图。';
   function sysP(q) {
     var ctx = (window.KB && window.KB.__ready) ? KB.context(q, 3) : '';
     if (!ctx) return PERSONA + ' 站内资料里没有这条：别编点位坐标，先说“这个我确认一下，稍后回你”，再让玩家补地图名 / 特工名 / 页面名。';
@@ -551,9 +551,10 @@ html.embed .amb{display:none}
         if (!acc) { if (T) { T.stop(); T = null; } S.reset(true); }
         acc = full; S.push(full);
       },
-      onImage: function (url) {
+      onImage: function (url, note) {
         if (T) { T.stop(); T = null; }
         S.image(url, text);
+        if (note) addNote(ai.body, note, true);
       }
     };
 
@@ -561,6 +562,7 @@ html.embed .amb{display:none}
       setLive('ok');
       if (T) { T.stop(); T = null; }
       if (r.route === 'image') {
+        if (r.imageNote && !ai.body.querySelector('.note')) addNote(ai.body, r.imageNote, true);
         if (!r.imageUrl) {
           addNote(ai.body, '这张没画出来，可能通道刚忙了一下，我换个种子再试？');
           addRetry(ai.body, function () { send(text); });
