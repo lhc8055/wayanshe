@@ -22,7 +22,7 @@
   'use strict';
 
   var PUNCT = /[\s,，。！？!?、；;：:"'“”‘’（）()\[\]【】<>《》~·…—\-_/\\|+*=@#$%^&{}]/g;
-  var T = { threshold: 0.45, context: 0.24 };
+  var T = { threshold: 0.40, context: 0.24 };
 
   var DATA = [];
   var INDEX = null;   // 预编译的 bigram 集合
