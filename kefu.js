@@ -223,6 +223,13 @@
       '\n问法：能答就照着答；资料不够就说“这个我帮你确认一下”；问题指代不清就先追问一句。';
   }
 
+  async function KBrewrite(answer, question) {
+    if (window.KB && window.KB.rewrite) {
+      return await window.KB.rewrite(CFG.api, answer, question, 9000);
+    }
+    return answer;
+  }
+
   async function send(text) {
     text = (text || input.value).trim();
     if (!text || busy) return;
@@ -230,7 +237,16 @@
     bubble('u', text);
 
     var hit = match(text);
-    if (hit) { bubble('a', hit.a); return; }
+    if (hit) {
+      var tw = typing();
+      var rewritten = hit.a;
+      try {
+        rewritten = await KBrewrite(hit.a, text);
+      } catch (e) {}
+      tw.remove();
+      bubble('a', rewritten);
+      return;
+    }
 
     busy = true; sendBtn.disabled = true;
     var gap = 900 - (Date.now() - lastAt);
