@@ -199,6 +199,7 @@ html.embed .amb{display:none}
 </section>
 
 <script src="./sdk.js"></script>
+<script src="./kb.js"></script>
 <script>
 (function () {
   'use strict';
@@ -207,7 +208,29 @@ html.embed .amb{display:none}
 
   var busy = false;
   var history = [];
-  var ROUTE_LABEL = { image: '生图', chat: '对话', agnes: '深度', uncensored: '放开聊' };
+  var ROUTE_LABEL = { image: '生图', chat: '对话', agnes: '深度', uncensored: '放开聊', kb: '客服' };
+
+  /* ---------- 影崽：开场白（连上就发一次） ---------- */
+  var GREETING = '暗影就位，我是瓦研社 AI「影崽」。查地图、找点位、问功能，随时开口。';
+  var greeted = false;
+  function greet() {
+    if (greeted) return;
+    greeted = true;
+    var ai = addRow('ai', 'chat');
+    ai.body.textContent = GREETING;
+    history.push({ role: 'assistant', content: GREETING });
+    try { stick(); } catch (e) {}
+  }
+
+  /* ---------- 影崽人格 + 知识库注入 ---------- */
+  var PERSONA = '你是瓦研社（无畏契约手游攻略站）的 AI「影崽」，像个老玩家带新人：说话简短、干脆、带点战术味，别用 markdown 大标题。' +
+    '你负责：查地图、找点位、讲特工技能、讲皮肤排名、解释站内功能。';
+  function sysP(q) {
+    var ctx = (window.KB && window.KB.__ready) ? KB.context(q, 3) : '';
+    if (!ctx) return PERSONA + ' 站内资料里没有这条：别编点位坐标，先说“这个我确认一下，稍后回你”，再让玩家补地图名 / 特工名 / 页面名。';
+    return PERSONA + '\n\n只依据下面资料回答，资料没有的别编：\n' + ctx +
+      '\n\n规矩：能答就照着答；资料不够就说“这个我确认一下，稍后回你”；玩家要人工就给转人工话术；不要提“资料 / 知识库 / 模型”。';
+  }
 
   /* ---------- 返回 ---------- */
   /* ---------- 弹层：打开 / 关闭 / 下拉关闭 ----------
@@ -273,6 +296,7 @@ html.embed .amb{display:none}
     liveTxt.textContent = st === 'ok' ? '已连接' : st === 'off' ? '未连接' : '连接中';
     clearTimeout(liveTm);
     if (st === 'off') liveTm = setTimeout(ping, 15000);      /* 断开时每 15 秒自动重连 */
+    if (st === 'ok') setTimeout(greet, 200);                 /* 连上后发第一句 */
   }
   function ping() {
     if (!window.AwuAI || !AwuAI.usage) { setLive('off'); return; }
@@ -283,6 +307,12 @@ html.embed .amb{display:none}
   window.addEventListener('online', ping);
   window.addEventListener('offline', function () { setLive('off'); });
   ping();
+  /* 知识库（找不到就静默降级成纯模型回答） */
+  if (window.KB) {
+    KB.load('./faq.json').then(function (n) { window.KB.__ready = n > 0; }).catch(function () { window.KB.__ready = false; });
+  }
+  /* 兜底：4 秒还没连上也让影崽先开口，不让玩家对着空屏 */
+  setTimeout(greet, 4000);
   window.addEventListener('resize', function () { setTimeout(stick, 380); });
   if (EMB) window.parent.postMessage({ type: 'awu-ai-ready' }, '*'); else openSheet();
 
@@ -491,9 +521,20 @@ html.embed .amb{display:none}
     var text = (raw != null ? raw : input.value).trim();
     if (!text) return;
     if (raw == null) { input.value = ''; input.style.height = ''; }
-    setBusy(true);
-
     addRow('user').body.textContent = text;
+
+    /* ---- 知识库能答就秒答（不动模型、不耗额度） ---- */
+    var kbHit = (window.KB && window.KB.__ready) ? KB.hit(text) : null;
+    if (kbHit) {
+      var aiKb = addRow('ai', 'kb');
+      aiKb.body.textContent = kbHit.entry.a;
+      history.push({ role: 'user', content: text });
+      history.push({ role: 'assistant', content: kbHit.entry.a });
+      try { stick(); } catch (e) {}
+      return;
+    }
+
+    setBusy(true);
 
     var route = window.AwuAI ? AwuAI.detect(text) : 'chat';
     var ai = addRow('ai', route);
@@ -503,7 +544,7 @@ html.embed .amb{display:none}
 
     var opt = {
       history: history.slice(-8),
-      system: '你是瓦研社（无畏契约手游攻略站）的 AI 向导，像客服一样帮助用户：找到对应页面（首页、特工、点位、皮肤排名、我的）、特工技能、地图与点位，并解答网站使用问题。回答简洁、准确、直接，必要时告诉用户去哪个页面；不确定就说不确定。',
+      system: sysP(text),
       onStatus: function (s) { if (T) T.set(s); },
       onDelta: function (c, full) {
         if (!acc) { if (T) { T.stop(); T = null; } S.reset(true); }
