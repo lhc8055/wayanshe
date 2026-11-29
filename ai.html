@@ -528,10 +528,26 @@ html.embed .amb{display:none}
     var kbHit = (window.KB && window.KB.__ready) ? KB.hit(text) : null;
     if (kbHit) {
       var aiKb = addRow('ai', 'kb');
-      aiKb.body.textContent = kbHit.entry.a;
+      var Tk = think(aiKb.body, '正在想');
       history.push({ role: 'user', content: text });
       history.push({ role: 'assistant', content: kbHit.entry.a });
-      try { stick(); } catch (e) {}
+      var GLM_API = 'https://jsrxbpysgaywdhnntqnl.supabase.co/functions/v1/awu-api/glm';
+      (window.KB && KB.rewrite ? KB.rewrite(GLM_API, kbHit.entry.a, text, 9000) : Promise.resolve(kbHit.entry.a))
+        .then(function (out) {
+          if (Tk) { Tk.stop(); Tk = null; }
+          var div = document.createElement('div');
+          div.className = 'text';
+          div.textContent = out;
+          aiKb.body.appendChild(div);
+          try { stick(); } catch (e) {}
+        })
+        .catch(function () {
+          if (Tk) { Tk.stop(); Tk = null; }
+          var div = document.createElement('div');
+          div.className = 'text';
+          div.textContent = kbHit.entry.a;
+          aiKb.body.appendChild(div);
+        });
       return;
     }
 
