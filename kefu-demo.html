@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>瓦研社 · 客服弹窗预览</title>
+<style>
+body{margin:0;background:#06060a;color:#f2f2f6;font:15px/1.7 -apple-system,"PingFang SC",sans-serif;
+ display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.box{max-width:520px;text-align:center}
+h1{font-size:20px;margin:0 0 10px;letter-spacing:.5px}
+p{color:#9a9aa8;font-size:13.5px;margin:0 0 16px}
+code{background:#15151c;border:1px solid rgba(255,255,255,.1);padding:2px 7px;border-radius:6px;font-size:12.5px;word-break:break-all}
+.btn{display:inline-block;margin-top:8px;padding:11px 22px;border-radius:999px;border:0;cursor:pointer;
+ background:linear-gradient(135deg,#ff3b52,#c4162e);color:#fff;font-weight:800;font-size:14px}
+</style></head>
+<body><div class="box">
+<h1>瓦研社 · 客服弹窗（预��）</h1>
+<p>左下角「客服」按钮点开即可对话；数据来自智谱 GLM-4.7-Flash，<br>Key 只在服务端，前端拿不到。</p>
+<button class="btn" onclick="awuKefu.open()">打开客服</button>
+<p style="margin-top:24px">正式接入只需一行：<br><code>&lt;script src="./kefu.js" defer&gt;&lt;/script&gt;</code></p>
+</div>
+<script src="./kefu.js" defer></script>
+</body></html>
