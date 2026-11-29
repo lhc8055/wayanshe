@@ -356,11 +356,6 @@ html.embed .amb{display:none}
     if (role === 'ai') {
       var meta = document.createElement('div');
       meta.className = 'meta';
-      if (route) {
-        var b = document.createElement('span');
-        b.className = 'badge'; b.textContent = ROUTE_LABEL[route] || route;
-        meta.appendChild(b);
-      }
       var t = document.createElement('span');
       t.textContent = hhmm();
       meta.appendChild(t);
