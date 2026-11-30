@@ -36,7 +36,7 @@
 
   function wantsRank(q) {
     var t = String(q || '');
-    if (/(排名|排行|榜单|榜|top\s*\d+|皮肤|好看|值得买|值不值|评分|最贵|最好)/i.test(t)) return true;
+    if (/(排名|排行|榜单|榜|排第|第几|top\s*\d+|皮肤|好看|值得买|值不值|评分|最贵|最好)/i.test(t)) return true;
     // 短追问也算：「鬼魅呢」「鬼魅哪个好」「狂怒推荐」
     if (t.length <= 12 && /(呢|哪个|哪把|哪款|推荐)/.test(t)) return true;
     return false;

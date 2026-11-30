@@ -203,12 +203,13 @@ html.embed .amb{display:none}
 
 <script src="./sdk.js?v=20261129g"></script>
 <script src="./kb.js?v=20261129g"></script>
-<script src="./skinrank.js?v=20261129g"></script>
+<script src="./skinrank.js?v=20261130a"></script>
 <script>
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var log = $('#log'), input = $('#input'), sendBtn = $('#send'), emptyEl = $('#empty');
+  if (window.SkinRank) SkinRank.load('./skins.json');
 
   var busy = false;
   var history = [];
