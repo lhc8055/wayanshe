@@ -64,8 +64,11 @@ header{position:relative;z-index:5;flex:none;display:flex;align-items:center;gap
 .ttl em{font:600 9px var(--en);font-style:normal;letter-spacing:.32em;color:var(--dim);margin-top:6px}
 .live{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--mut);transition:color .4s}
 .live i{width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 10px #fbbf24;transition:background .4s,box-shadow .4s;animation:pulse 1.6s ease-in-out infinite}
-.live[data-s=ok] i{background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 2.4s ease-in-out infinite}
-.live[data-s=off] i{animation:none}
+.live[data-s=ok]{color:#22c55e}
+.live[data-s=ok] i{background:#22c55e;box-shadow:0 0 10px #22c55e;animation:pulse 2.4s ease-in-out infinite}
+.live[data-s=off]{color:#ef4444}
+.live[data-s=off] i{background:#ef4444;box-shadow:0 0 10px rgba(239,68,68,.85);animation:none}
+.live[data-s=wait]{color:#fbbf24}
 @keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
 
 /* ---------- 消息区 ---------- */
@@ -198,7 +201,8 @@ html.embed .amb{display:none}
 </footer>
 </section>
 
-<script src="./sdk.js"></script>
+<script src="./sdk.js?v=20261129f"></script>
+<script src="./kb.js?v=20261129f"></script>
 <script>
 (function () {
   'use strict';
@@ -207,14 +211,40 @@ html.embed .amb{display:none}
 
   var busy = false;
   var history = [];
-  var ROUTE_LABEL = { image: '生图', chat: '对话', agnes: '深度', uncensored: '放开聊' };
+  var ROUTE_LABEL = { image: '生图', chat: '对话', agnes: '深度', uncensored: '放开聊', kb: '客服' };
+
+  /* ---------- 影崽：开场白（连上就发一次） ---------- */
+  var GREETING = '你好呀！我是影崽～瓦研社的暗影小宠物！查询点位、翻看地图、摸索网站功能，还有别的问题，都尽管来找我！';
+  var greeted = false;
+  function greet() {
+    if (greeted) return;
+    greeted = true;
+    var ai = addRow('ai', 'chat');
+    ai.body.textContent = GREETING;
+    history.push({ role: 'assistant', content: GREETING });
+    try { stick(); } catch (e) {}
+  }
+
+  /* ---------- 影崽人格 + 知识库注入 ---------- */
+  var PERSONA = '你是瓦研社（无畏契约手游攻略站）的暗影小宠物「影崽」，说话可爱、温柔、简短，带一点幽影的暗影氛围（偶尔“喵”一下也可以），别用 markdown 大标题。' +
+    '你负责：查地图、找点位、讲特工技能、讲皮肤排名、解释站内功能；用户要画图时会自动出图。';
+  function sysP(q) {
+    var ctx = (window.KB && window.KB.__ready) ? KB.context(q, 3) : '';
+    if (!ctx) return PERSONA + ' 站内资料里没有这条：别编点位坐标，先说“这个我确认一下，稍后回你”，再让玩家补地图名 / 特工名 / 页面名。';
+    return PERSONA + '\n\n只依据下面资料回答，资料没有的别编：\n' + ctx +
+      '\n\n规矩：能答就照着答；资料不够就说“这个我确认一下，稍后回你”；玩家要人工就给转人工话术；不要提“资料 / 知识库 / 模型”。';
+  }
 
   /* ---------- 返回 ---------- */
   /* ---------- 弹层：打开 / 关闭 / 下拉关闭 ----------
      对接网站：嵌在 iframe 里时，关闭会向父页面发 postMessage({type:'awu-ai-close'})；
      同页嵌入时监听 window 的 'awu-ai-close' 事件即可。独立打开则返回上一页。 */
   var sheet = $('#sheet'), scrim = $('#scrim'), closing = false;
-  function openSheet() { closing = false; requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.add('on'); scrim.classList.add('on'); }); }); }
+  function openSheet() {
+    closing = false;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { sheet.classList.add('on'); scrim.classList.add('on'); }); });
+    if (liveEl && liveEl.dataset.s === 'ok') setTimeout(greet, 260);
+  }
   function closeSheet() {
     if (closing) return; closing = true;
     sheet.classList.remove('drag'); sheet.style.transform = ''; sheet.classList.remove('on'); scrim.classList.remove('on');
@@ -273,6 +303,7 @@ html.embed .amb{display:none}
     liveTxt.textContent = st === 'ok' ? '已连接' : st === 'off' ? '未连接' : '连接中';
     clearTimeout(liveTm);
     if (st === 'off') liveTm = setTimeout(ping, 15000);      /* 断开时每 15 秒自动重连 */
+    if (st === 'ok') setTimeout(greet, 200);                 /* 连上后发第一句 */
   }
   function ping() {
     if (!window.AwuAI || !AwuAI.usage) { setLive('off'); return; }
@@ -283,6 +314,11 @@ html.embed .amb{display:none}
   window.addEventListener('online', ping);
   window.addEventListener('offline', function () { setLive('off'); });
   ping();
+  /* 知识库（找不到就静默降级成纯模型回答） */
+  if (window.KB) {
+    KB.load('./faq.json').then(function (n) { window.KB.__ready = n > 0; }).catch(function () { window.KB.__ready = false; });
+  }
+  /* 开场白只在「已连接」时发（由 setLive('ok') 触发），未连接不冒充在线 */
   window.addEventListener('resize', function () { setTimeout(stick, 380); });
   if (EMB) window.parent.postMessage({ type: 'awu-ai-ready' }, '*'); else openSheet();
 
@@ -320,11 +356,6 @@ html.embed .amb{display:none}
     if (role === 'ai') {
       var meta = document.createElement('div');
       meta.className = 'meta';
-      if (route) {
-        var b = document.createElement('span');
-        b.className = 'badge'; b.textContent = ROUTE_LABEL[route] || route;
-        meta.appendChild(b);
-      }
       var t = document.createElement('span');
       t.textContent = hhmm();
       meta.appendChild(t);
@@ -369,6 +400,9 @@ html.embed .amb{display:none}
       return route === 'image'
         ? '画图的工作台这会儿有点忙，' + (sec ? '大约还要 ' + sec + ' 秒' : '稍微等一下') + '就轮到你～ 我先帮你占着位置，等下来画。'
         : '这个通道正在排队，' + (sec ? '大概 ' + sec + ' 秒' : '一小会儿') + '就能接上，我帮你盯着。';
+    }
+    if (/生图|画图|画不出|图片/.test(m)) {
+      return '图画到一半卡住了，这次没成功～ 稍等一下再让我画一次，或者把描述换得具体点（比如加个风格、加个场景）。';
     }
     if (/排队中|busy/.test(m)) {
       return '这个通道现在正好在排队，' + (sec ? '大概 ' + sec + ' 秒' : '一小会儿') +
@@ -482,6 +516,29 @@ html.embed .amb{display:none}
     };
   }
 
+  /* ---------- 逐字打字（命中题库时用，模拟 AI 输出节奏） ---------- */
+  function typeOut(body, text, done) {
+    var div = document.createElement('div');
+    div.className = 'text';
+    var caret = document.createElement('span');
+    caret.className = 'caret';
+    body.appendChild(div);
+    body.appendChild(caret);
+    var n = text.length, i = 0;
+    var step = n > 160 ? 14 : (n > 60 ? 22 : 34);   // 长文快一点，短梗慢一点
+    var tm = setInterval(function () {
+      i += 1;
+      div.textContent = text.slice(0, i);
+      try { stick(); } catch (e) {}
+      if (i >= n) {
+        clearInterval(tm);
+        if (caret.parentNode) caret.remove();
+        if (done) done();
+      }
+    }, step);
+    return function () { clearInterval(tm); div.textContent = text; if (caret.parentNode) caret.remove(); };
+  }
+
   /* ---------- 主流程 ---------- */
   function setBusy(b) {
     busy = b; sendBtn.disabled = b; sendBtn.classList.toggle('busy', b);
@@ -491,9 +548,38 @@ html.embed .amb{display:none}
     var text = (raw != null ? raw : input.value).trim();
     if (!text) return;
     if (raw == null) { input.value = ''; input.style.height = ''; }
-    setBusy(true);
-
     addRow('user').body.textContent = text;
+
+    /* ---- 知识库能答就秒答（不动模型、不耗额度） ---- */
+    var kbHit = (window.KB && window.KB.__ready) ? KB.hit(text) : null;
+    if (kbHit) {
+      var aiKb = addRow('ai', 'kb');
+      var Tk = think(aiKb.body, '正在想');
+      history.push({ role: 'user', content: text });
+      history.push({ role: 'assistant', content: kbHit.entry.a });
+      var GLM_API = 'https://jsrxbpysgaywdhnntqnl.supabase.co/functions/v1/awu-api/glm';
+      var fixed = kbHit.entry.fixed === true;
+      var thinkDelay = 350 + Math.random() * 450;     // 先"想"一会儿，再开始打字
+      setTimeout(function () {
+        if (fixed) {
+          if (Tk) { Tk.stop(); Tk = null; }
+          typeOut(aiKb.body, kbHit.entry.a);
+          return;
+        }
+        (window.KB && KB.rewrite ? KB.rewrite(GLM_API, kbHit.entry.a, text, 9000) : Promise.resolve(kbHit.entry.a))
+          .then(function (out) {
+            if (Tk) { Tk.stop(); Tk = null; }
+            typeOut(aiKb.body, out);
+          })
+          .catch(function () {
+            if (Tk) { Tk.stop(); Tk = null; }
+            typeOut(aiKb.body, kbHit.entry.a);
+          });
+      }, thinkDelay);
+      return;
+    }
+
+    setBusy(true);
 
     var route = window.AwuAI ? AwuAI.detect(text) : 'chat';
     var ai = addRow('ai', route);
@@ -503,15 +589,16 @@ html.embed .amb{display:none}
 
     var opt = {
       history: history.slice(-8),
-      system: '你是瓦研社（无畏契约手游攻略站）的 AI 向导，像客服一样帮助用户：找到对应页面（首页、特工、点位、皮肤排名、我的）、特工技能、地图与点位，并解答网站使用问题。回答简洁、准确、直接，必要时告诉用户去哪个页面；不确定就说不确定。',
+      system: sysP(text),
       onStatus: function (s) { if (T) T.set(s); },
       onDelta: function (c, full) {
         if (!acc) { if (T) { T.stop(); T = null; } S.reset(true); }
         acc = full; S.push(full);
       },
-      onImage: function (url) {
+      onImage: function (url, note) {
         if (T) { T.stop(); T = null; }
         S.image(url, text);
+        if (note) addNote(ai.body, note, true);
       }
     };
 
@@ -519,8 +606,9 @@ html.embed .amb{display:none}
       setLive('ok');
       if (T) { T.stop(); T = null; }
       if (r.route === 'image') {
+        if (r.imageNote && !ai.body.querySelector('.note')) addNote(ai.body, r.imageNote, true);
         if (!r.imageUrl) {
-          addNote(ai.body, '这张没画出来，可能通道刚忙了一下，我换个种子再试？');
+          addNote(ai.body, r.text || '生图暂时出错了，稍后再试试～');
           addRetry(ai.body, function () { send(text); });
         }
         history.push({ role: 'user', content: text });
