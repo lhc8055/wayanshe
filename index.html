@@ -1614,7 +1614,8 @@ const BLOGGERS=[
  {id:'wl',name:'未来（无畏契约手游）',dy:'74594166373',home:'https://v.douyin.com/QVL5VLvnij4/',bio:'',avatar:'https://i.imgs.ovh/2026/11/29/a465d22c09793ac751ac04ccef886fe5.jpg',bg:'https://i.imgs.ovh/2026/11/29/305445b2769e9c0f6e31f458161e7ced.jpg',h:200,videos:[]},
  {id:'ymh',name:'ymh（无畏契约手游）',dy:'YMHxHAVA',home:'https://v.douyin.com/RooQ_1OzoPE/',bio:'',avatar:'https://i.imgs.ovh/2026/11/29/5a3106f5ebc9803852ce65a9c093ad43.jpg',bg:'https://i.imgs.ovh/2026/11/29/60bea5d13be65e83ba92412a053525de.jpg',h:260,videos:[]},
  {id:'qldw',name:'奇乐大王',dy:'Sun00000Qz',home:'https://v.douyin.com/cvSs10Fw4GU/',bio:'',avatar:'https://i.imgs.ovh/2026/11/29/1f7995b53352f3c1818e285ff97ecb68.jpg',bg:'https://i.imgs.ovh/2026/11/29/535e564d38f53c07232ce9577bad4612.jpg',h:230,videos:[]},
- {id:'yl',name:'叶蓝（瓦手主任）',dy:'80748935536',home:'https://v.douyin.com/bU14SH4rs98/',bio:'',avatar:'https://i.imgs.ovh/2026/11/29/af9c1e7afdd08c1784985c972f9436fc.jpg',bg:'https://i.imgs.ovh/2026/11/29/666c8a08536d02f7498999f6f36ce716.jpg',h:250,videos:[]}
+ {id:'yl',name:'叶蓝（瓦手主任）',dy:'80748935536',home:'https://v.douyin.com/bU14SH4rs98/',bio:'',avatar:'https://i.imgs.ovh/2026/11/29/af9c1e7afdd08c1784985c972f9436fc.jpg',bg:'https://i.imgs.ovh/2026/11/29/666c8a08536d02f7498999f6f36ce716.jpg',h:250,videos:[]},
+ {id:'nj',name:'Top·1电竞 炼狱男爵',dy:'nanjue721',home:'',bio:'',avatar:'https://i.imgs.ovh/2026/11/30/990009062df89e55b256cebaf6a87043.jpg',bg:'https://i.imgs.ovh/2026/11/30/367131e0495153c6e8fff03eee12c1d4.jpg',h:45,videos:[]}
 ];
 const blgOf=id=>BLOGGERS.find(b=>b.id===id);
 const bzHue=(b,i)=>b.h!=null?b.h:(i*67+340)%360;
@@ -2346,16 +2347,19 @@ const topEl=$('#top'),prog=$('#prog');
 const cgl={el:$('#cglow'),x:0,y:0,tx:0,ty:0,on:false};
 if(matchMedia('(hover:hover) and (pointer:fine)').matches&&!RM){cgl.on=true;window.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;if(!cgl.el.classList.contains('on')){cgl.x=cgl.tx=e.clientX;cgl.y=cgl.ty=e.clientY;cgl.el.classList.add('on')}cgl.tx=e.clientX;cgl.ty=e.clientY},{passive:true});document.documentElement.addEventListener('mouseleave',()=>cgl.el.classList.remove('on'))}
 let last=performance.now(),lastY=scrollY,sv=0,sc=false,py=-1,mxT=0,mxC=0;
+const pageRO=window.ResizeObserver?new ResizeObserver(()=>{mxC=document.documentElement.scrollHeight-innerHeight;py=-1}):null;
+if(pageRO)pageRO.observe(document.body);
+window.addEventListener('resize',()=>{mxC=document.documentElement.scrollHeight-innerHeight;py=-1},{passive:true});
 function frame(t){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(t-last)/1000)||.016;last=t;
   const y=scrollY;sv+=((y-lastY)/dt-sv)*Math.min(1,dt*9);lastY=y;
-  if(y!==py){py=y;const s=sc?y>2:y>10;if(s!==sc){sc=s;topEl.classList.toggle('sc',s)}if(t-mxT>450||mxC<=0){mxT=t;mxC=document.documentElement.scrollHeight-innerHeight}   /* 每帧读 scrollHeight 会强制整页布局（滚动掉帧的元凶之一）：缓存，每 450ms 才刷新一次 */
+  if(y!==py){py=y;const s=sc?y>2:y>10;if(s!==sc){sc=s;topEl.classList.toggle('sc',s)}if(!pageRO&&(t-mxT>450||mxC<=0)){mxT=t;mxC=document.documentElement.scrollHeight-innerHeight}   /* 每帧读 scrollHeight 会强制整页布局（滚动掉帧的元凶之一）：缓存，每 450ms 才刷新一次 */
     prog.style.transform=`scaleX(${mxC>0?Math.min(1,y/mxC).toFixed(4):0})`}
   if(!RM){
     const boost=Math.min(Math.abs(sv),2600)*.12,sk=Math.max(-7,Math.min(7,sv*-.006));
     for(const m of MQ){if(!m.vis||!m.anim)continue;const r=1+boost/m.sp;if(Math.abs(r-m.rate)>.03){m.rate=r;m.anim.playbackRate=r}
-      const q=Math.round(sk*-m.dir*10)/10;if(q!==m.sk){m.sk=q;const v=q?`skewX(${q}deg)`:'';for(const g of m.tr.children)g.style.transform=v}}
+      const q=Math.round(sk*-m.dir*2)/2;if(q!==m.sk){m.sk=q;const v=q?`skewX(${q}deg)`:'';for(const g of m.tr.children)g.style.transform=v}}
     if(PX.length&&y<900)for(const P of PX){const s=`translate3d(0,${(y*P.v).toFixed(1)}px,0)`;if(s!==P.s){P.s=s;P.e.style.transform=s}}
     if(cgl.on){cgl.x+=(cgl.tx-cgl.x)*.12;cgl.y+=(cgl.ty-cgl.y)*.12;cgl.el.style.transform=`translate3d(${cgl.x.toFixed(1)}px,${cgl.y.toFixed(1)}px,0)`}
     if(H&&H.vis){hp.x+=(hp.tx-hp.x)*.07;hp.y+=(hp.ty-hp.y)*.07;const yy=Math.min(y,800);
@@ -2533,7 +2537,9 @@ async function runCollapse(id){
 /* 预热：把地图详情页在屏幕外排版一次，让首次字形 / 样式 / 布局的代价落在空闲时间，而不是转场中途 */
 let warmI=0;
 function warmMapd(){   /* 每次只预热一张，分到不同的空闲片段，避免一个 100ms+ 的长任务 */
-  if(warmI>=2)return;const mi=warmI++;
+  if(warmI>=2)return;
+  if(busy||document.hidden||performance.now()-lastAct<1500){setTimeout(()=>{(window.requestIdleCallback||setTimeout)(warmMapd)},900);return}
+  const mi=warmI++;
   try{
     const v=document.createElement('div');v.className='view on';v.dataset.view='mapd';
     v.style.cssText='position:fixed;left:-9999px;top:0;width:'+innerWidth+'px;visibility:hidden;pointer-events:none;contain:layout style';
