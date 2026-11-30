@@ -201,8 +201,9 @@ html.embed .amb{display:none}
 </footer>
 </section>
 
-<script src="./sdk.js?v=20261129f"></script>
-<script src="./kb.js?v=20261129f"></script>
+<script src="./sdk.js?v=20261129g"></script>
+<script src="./kb.js?v=20261129g"></script>
+<script src="./skinrank.js?v=20261129g"></script>
 <script>
 (function () {
   'use strict';
@@ -550,6 +551,17 @@ html.embed .amb{display:none}
     if (raw == null) { input.value = ''; input.style.height = ''; }
     addRow('user').body.textContent = text;
 
+    /* ---- 皮肤榜单：站内有数据就直接答 ---- */
+    var rk = (window.SkinRank && SkinRank.ready()) ? SkinRank.answer(text) : null;
+    if (rk) {
+      var aiRk = addRow('ai');
+      aiRk.body.textContent = rk;
+      history.push({ role: 'user', content: text });
+      history.push({ role: 'assistant', content: rk });
+      try { stick(); } catch (e) {}
+      return;
+    }
+
     /* ---- 知识库能答就秒答（不动模型、不耗额度） ---- */
     var kbHit = (window.KB && window.KB.__ready) ? KB.hit(text) : null;
     if (kbHit) {
@@ -589,7 +601,7 @@ html.embed .amb{display:none}
 
     var opt = {
       history: history.slice(-8),
-      system: sysP(text),
+      system: sysP(text) + ((window.SkinRank && SkinRank.ready()) ? ('\n\n' + SkinRank.context(text)) : ''),
       onStatus: function (s) { if (T) T.set(s); },
       onDelta: function (c, full) {
         if (!acc) { if (T) { T.stop(); T = null; } S.reset(true); }
