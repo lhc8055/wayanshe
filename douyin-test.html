@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抖音嵌入测试 · 瓦研社</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 16px 48px;
+    background: #08090c; color: #e8eaef;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  h1 { margin: 8px 0 0; font-size: 18px; font-weight: 700; letter-spacing: .5px; }
+  p.hint { margin: 0; font-size: 12px; color: #8a8f9c; text-align: center; line-height: 1.7; max-width: 460px; }
+  .phone {
+    position: relative; width: min(360px, 92vw); aspect-ratio: 9 / 16;
+    border-radius: 18px; overflow: hidden; background: #12141a;
+    border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 18px 50px rgba(0,0,0,.65);
+  }
+  .phone iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .panel {
+    width: min(360px, 92vw); padding: 12px 14px; border-radius: 12px;
+    background: #101218; border: 1px solid rgba(255,255,255,.07);
+    font-size: 12px; line-height: 1.8; color: #9aa0ae;
+  }
+  .panel b { color: #e8eaef; font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f5c542; margin-right: 6px; vertical-align: 1px; }
+  a { color: #ff4655; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h1>抖音 iframe 嵌入测试</h1>
+  <p class="hint">作品 ID：<b>7713959735243210688</b><br>这是抖音官方播放器接口，未经过任何第三方解析</p>
+
+  <div class="phone">
+    <iframe
+      src="https://open.douyin.com/player/video?vid=7713959735243210688&autoplay=0"
+      referrerpolicy="unsafe-url"
+      allowfullscreen
+      allow="autoplay; fullscreen; encrypted-media; picture-in-picture">
+    </iframe>
+  </div>
+
+  <div class="panel">
+    <div><span class="dot"></span><b>测试要点</b></div>
+    <div>1. 能否正常加载、播放 / 显示图文</div>
+    <div>2. 播放条、作者按钮是否显示（官方 UI，不可改）</div>
+    <div>3. 手机上是否全屏、是否被浏览器拦截</div>
+    <div>4. 控制台是否有报错</div>
+  </div>
+
+  <p class="hint">如果显示“视频不存在”或黑屏，说明这条是图文作品，官方播放器只支持视频。</p>
+</body>
+</html>
