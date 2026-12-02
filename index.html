@@ -1042,7 +1042,12 @@ textarea.sf-in{min-height:132px;resize:none}
 .skr>svg{width:16px;height:16px;color:var(--dim)}
 .mhd{display:flex;align-items:center;gap:14px;padding:18px;background:linear-gradient(120deg,rgba(255,59,82,.2),transparent 70%),var(--panel);border:1px solid var(--line);clip-path:var(--cut)}
 .mhd .av{flex:none;width:68px;height:68px;font-size:28px}
-.mhd-t{flex:1;min-width:0}.mhd-t h2{font-size:21px;font-weight:900}.mhd-t p{margin-top:4px;font-size:12px;color:var(--mut)}
+.mhd-t{flex:1;min-width:0}
+.mhd-t h2{font-size:20px;font-weight:900;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mhd-id{display:flex;align-items:center;gap:6px;margin-top:7px}
+.mhd-id span{flex:none;padding:3px 5px 2px;font:800 9px/1 var(--en);letter-spacing:.16em;color:var(--dim);border:1px solid var(--line)}
+.mhd-id b{font:800 12px/1 var(--en);letter-spacing:.1em;color:var(--mut)}
+.mhd-ph{margin-top:7px;font-size:12px;line-height:1;letter-spacing:.04em;color:var(--mut);opacity:.72}
 .mhd-o{flex:none;display:grid;place-items:center;width:42px;height:42px;color:var(--mut);background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .mhd-o svg{width:20px;height:20px}
 .mstat{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;background:var(--panel);border:1px solid var(--line)}
@@ -1440,6 +1445,8 @@ textarea.sf-in{min-height:132px;resize:none}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 用户 ID 压缩成 7 位短码：同一 uid 永远得到同一个短码 */
+const shortUid=s=>{const t=String(s||'');let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36).toUpperCase().padStart(7,'0')};
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HERO_IMAGES=['','',''];   // ← 首页三张轮播图（可选）：['assets/hero-1.jpg','assets/hero-2.jpg','assets/hero-3.jpg']
@@ -1711,7 +1718,7 @@ w21:[{"n":"威龙之刃","tier":"尊爵 · 3180 VP","img":"https://img1b.gamersk
 };
 const wp=id=>WEAPONS.find(w=>w.id===id);
 const wimg=w=>w.imgD||w.img;
-const hotW=id=>{const w=wp(id),r=SKINRANK[id]||[];return `<button class="hwc tilt" data-skin="${id}"><span class="hwc-h"><span class="hwc-i"><img src="${wimg(w)}" alt="${w.name}" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></span><span class="hwc-t"><b>${w.name}</b><em>${w.cat} · 皮肤 TOP 3</em></span>${ic('arrow')}</span><span class="hwc-s">${[0,1,2].map(i=>{const k=r[i];return `<span class="${k?'':'e'}"><i>${i+1}</i>${k&&k.img?`<img src="${esc(k.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">`:''}<b>${k?esc(k.n):'待收录'}</b></span>`}).join('')}</span></button>`};
+const hotW=id=>{const w=wp(id),r=SKINRANK[id]||[];return `<button class="hwc tilt" data-skin="${id}"><span class="hwc-h"><span class="hwc-i"><img src="${wimg(w)}" alt="${w.name}" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></span><span class="hwc-t"><b>${w.name}</b><em>皮肤 TOP 3</em></span></span><span class="hwc-s">${[0,1,2].map(i=>{const k=r[i];return `<span class="${k?'':'e'}"><i>${i+1}</i>${k&&k.img?`<img src="${esc(k.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror="this.remove()">`:''}<b>${k?esc(k.n):'待收录'}</b></span>`}).join('')}</span></button>`};
 const HERO=[
  {k:['无畏契约手游','瓦研社'],l1:'读懂对局',l2:'赢在战术',p:'特工技能、道具教学、地图解析，一站学懂《无畏契约》手游。',a:['agents','开始学习'],b:['maps','浏览地图'],
   art:'<div class="lay" data-d=".4"><i class="glow"></i></div><div class="lay" data-d="1"><i class="sh a"></i></div><div class="lay" data-d="1.8"><i class="sh b"></i></div><div class="lay" data-d=".7"><i class="sh c"></i></div>'},
@@ -2142,7 +2149,7 @@ const VIEWS={
   const links=`<a class="mrow kf" href="https://qm.qq.com/q/Pr6dKRC3m4" target="_blank" rel="noopener"><i class="qq">${QQ}</i><span><b>联系客服</b></span>${ic('arrow')}</a>`;
   if(!u)return `<div class="mep wrap"><div class="mgu rv"><span class="mgu-l">${ic('user')}</span><h2>登录瓦研社</h2><p>同步收藏，换设备也不丢</p><button class="btn" data-login><span>微信 / QQ 登录</span></button></div>${links}${footer()}</div>`;
   const favItems=f.map(k=>{const[t,id]=k.split(':');const o=byId(t,id);return o?`<button class="chip" data-open="${k}">${esc(o.name||o.cn||o.n||o.title)}</button>`:''}).join('');
-  return `<div class="mep wrap"><div class="mhd rv"><div class="av">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:esc((u.nickname||'瓦')[0].toUpperCase())}</div><div class="mhd-t"><h2>${esc(u.nickname||'玩家')}</h2><p>Lv.${esc(u.level??1)} · ID ${esc(u.id??'—')}${u.phone?' · '+esc(u.phone):''}</p></div><button class="mhd-o" data-logout aria-label="退出登录">${ic('out')}</button></div>
+  return `<div class="mep wrap"><div class="mhd rv"><div class="av">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:esc((u.nickname||'瓦')[0].toUpperCase())}</div><div class="mhd-t"><h2>${esc(u.nickname||'玩家')}</h2><p class="mhd-id"><span>ID</span><b>${u.id?shortUid(u.id):'—'}</b></p>${u.phone?`<p class="mhd-ph">${esc(u.phone)}</p>`:''}</div><button class="mhd-o" data-logout aria-label="退出登录">${ic('out')}</button></div>
   <div class="mstat rv"><div><b>${f.length}</b><span>收藏</span></div><div><b>${SPOTS.length}</b><span>点位</span></div><div><b>${WEAPONS.length}</b><span>武器</span></div></div>
   <div class="sbrows">${go('mysubs','list','我的投稿','查看审核进度与结果')}<button class="mrow" data-go="inbox"><i>${ic('bell')}</i><span><b>消息通知${SubAPI.unread()?`<span class="mbadge">${SubAPI.unread()}</span>`:''}</b><em>投稿通过 / 未通过都会在这里提醒</em></span>${ic('arrow')}</button></div>
   ${links}
