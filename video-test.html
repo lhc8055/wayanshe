@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>视频测试 · 瓦研社</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 16px 48px;
+    background: #08090c; color: #e8eaef;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  h1 { margin: 8px 0 0; font-size: 18px; letter-spacing: .5px; }
+  p.hint { margin: 0; font-size: 12px; color: #8a8f9c; text-align: center; line-height: 1.7; max-width: 460px; }
+  .phone {
+    width: min(360px, 92vw); aspect-ratio: 9 / 16; border-radius: 18px; overflow: hidden;
+    background: #000; border: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 18px 50px rgba(0,0,0,.65);
+  }
+  .phone video { width: 100%; height: 100%; display: block; object-fit: cover; background: #000; }
+  .panel {
+    width: min(360px, 92vw); padding: 12px 14px; border-radius: 12px;
+    background: #101218; border: 1px solid rgba(255,255,255,.07);
+    font-size: 12px; line-height: 1.8; color: #9aa0ae;
+  }
+  .panel b { color: #e8eaef; font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #ff4655; margin-right: 6px; vertical-align: 1px; }
+  code { font-size: 11px; color: #c8ccd6; word-break: break-all; }
+</style>
+</head>
+<body>
+  <h1>自托管视频测试</h1>
+  <p class="hint">Cloudflare R2 + 公共域名，非抖音、无第三方解析</p>
+
+  <div class="phone">
+    <video
+      src="https://pub-293b0e0f576643869c3abbe3ba01aa44.r2.dev/test/demo.mp4"
+      controls playsinline preload="metadata">
+    </video>
+  </div>
+
+  <div class="panel">
+    <div><span class="dot"></span><b>测试要点</b></div>
+    <div>1. 能否播放、拖动进度条（Range 请求）</div>
+    <div>2. 手机是否全屏、有没有黑边</div>
+    <div>3. 首次加载速度</div>
+    <div style="margin-top:6px"><b>格式</b>：H.264 / 720×1280 / 6 秒 / 734 KB</div>
+    <div><b>源文件</b>：<code>r2://wayanshe/test/demo.mp4</code></div>
+  </div>
+</body>
+</html>
