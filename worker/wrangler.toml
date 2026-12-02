@@ -1,0 +1,17 @@
+name = "wys-subs"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "./public"
+
+[vars]
+PUBLIC_MEDIA = "https://pub-293b0e0f576643869c3abbe3ba01aa44.r2.dev"
+AUTH_BASE = "https://api.wayanshe.xyz"
+ALLOW_ORIGIN = "https://wayanshe.xyz,https://www.wayanshe.xyz,https://lhc8055.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wys-subs"
+database_id = "df6759ec-a937-4259-b2d2-44253784d6d9"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "wayanshe"

@@ -1,0 +1,494 @@
+import { MAP_CN, AGENT_CN, MAP_IDS, AGENT_IDS } from './data.js';
+
+const LIMITS = {
+  img: 9,
+  vid: 1,
+  imgMB: 10,
+  vidMB: 50,
+  title: [4, 30],
+  desc: [10, 500],
+  uploadsPerHour: 20,
+  pendingPerUser: 1,
+  subsPerDay: 5
+};
+
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' };
+const AUTH_CACHE = new Map(); // tokenHash -> { user, exp }
+
+export default {
+  async fetch(req, env) {
+    if (req.method === 'OPTIONS') return withCors(req, env, new Response(null, { status: 204 }));
+    const url = new URL(req.url);
+    const path = url.pathname.replace(/^\/api/, '') || '/';
+    try {
+      const res = await route(req, env, url, path);
+      return withCors(req, env, res);
+    } catch (e) {
+      console.error('worker error', e && e.stack || e);
+      return withCors(req, env, json({ ok: false, msg: '服务器错误' }, 500));
+    }
+  }
+};
+
+async function route(req, env, url, path) {
+  const m = req.method;
+
+  if (path === '/health' && m === 'GET') return json({ ok: true, ts: Date.now() });
+
+  // ---------- 公开数据 ----------
+  if (path === '/public/spots' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT id, map, agent, side, title, descr, files, uname, created_at FROM subs WHERE status='ok' ORDER BY created_at DESC`
+    ).all();
+    const items = (results || []).map(r => {
+      const files = safeParse(r.files, []);
+      const cover = (files.find(f => f && f.type === 'image') || {}).url || '';
+      return {
+        id: r.id, map: r.map, agent: r.agent, side: r.side || '', title: r.title,
+        desc: r.descr || '', media: files, cover, by: r.uname || '玩家', at: r.created_at
+      };
+    });
+    return json({ ok: true, items });
+  }
+
+  if (path === '/public/bloggers' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT id, name, dy, home, bio, tags, files, created_at FROM apps WHERE status='ok' ORDER BY created_at DESC`
+    ).all();
+    const items = (results || []).map(r => {
+      const files = safeParse(r.files, []);
+      const av = files[0], bg = files[1];
+      return {
+        id: r.id, name: r.name, dy: r.dy, home: r.home, bio: r.bio || '',
+        tags: safeParse(r.tags, []), avatar: av ? av.url : '', bg: bg ? bg.url : '', at: r.created_at
+      };
+    });
+    return json({ ok: true, items });
+  }
+
+  // ---------- 管理端 ----------
+  if (path.startsWith('/admin/')) {
+    if (!safeEqual(req.headers.get('X-Admin-Token'), env.ADMIN_TOKEN)) return json({ ok: false, msg: '无权限' }, 401);
+    if (path === '/admin/ping' && m === 'GET') return json({ ok: true });
+    if (path === '/admin/pending' && m === 'GET') {
+      const type = url.searchParams.get('type') === 'apps' ? 'apps' : 'subs';
+      const status = url.searchParams.get('status') || 'pending';
+      if (type === 'apps') {
+        const { results } = await env.DB.prepare(
+          `SELECT * FROM apps WHERE status=? ORDER BY created_at DESC LIMIT 200`
+        ).bind(status).all();
+        return json({ ok: true, items: (results || []).map(appOut) });
+      }
+      const { results } = await env.DB.prepare(
+        `SELECT * FROM subs WHERE status=? ORDER BY created_at DESC LIMIT 200`
+      ).bind(status).all();
+      return json({ ok: true, items: (results || []).map(subOut) });
+    }
+    if (path === '/admin/review' && m === 'POST') {
+      const b = await readJson(req);
+      const type = b.type === 'apps' ? 'apps' : 'subs';
+      const ok = !!b.ok;
+      const reason = String(b.reason || '').trim();
+      if (!b.id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!ok && (reason.length < 2 || reason.length > 200)) return json({ ok: false, msg: '驳回原因需 2–200 字' }, 400);
+      const table = type === 'apps' ? 'apps' : 'subs';
+      const { results } = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(b.id).all();
+      const row = results && results[0];
+      if (!row) return json({ ok: false, msg: '记录不存在' }, 404);
+      if (row.status !== 'pending') return json({ ok: false, msg: '该记录已处理' }, 409);
+
+      const now = Date.now();
+      await env.DB.prepare(
+        `UPDATE ${table} SET status=?, reason=?, reviewed_at=? WHERE id=? AND status='pending'`
+      ).bind(ok ? 'ok' : 'no', ok ? '' : reason, now, b.id).run();
+
+      let text, to;
+      if (type === 'subs') {
+        const mapCn = MAP_CN[row.map] || row.map;
+        const agCn = AGENT_CN[row.agent] || row.agent;
+        text = ok
+          ? `你投稿的「${row.title}」已通过审核，已展示在 ${mapCn} · ${agCn} 的点位里。`
+          : `你投稿的「${row.title}」未通过审核：${reason}`;
+        to = ok ? 'map:' + row.map : 'mysubs';
+      } else {
+        text = ok
+          ? '恭喜，你的博主入驻申请已通过，已展示在点位库「博主专区」。'
+          : `你的博主入驻申请未通过：${reason}`;
+        to = ok ? 'bloggers' : 'apply';
+      }
+      await env.DB.prepare(
+        `INSERT INTO msgs (id, uid, ok, text, to_link, read, created_at) VALUES (?,?,?,?,?,0,?)`
+      ).bind(crypto.randomUUID(), row.uid, ok ? 1 : 0, text, to, now).run();
+
+      return json({ ok: true });
+    }
+    if (path === '/admin/entry' && m === 'DELETE') {
+      const type = url.searchParams.get('type') === 'apps' ? 'apps' : 'subs';
+      const id = url.searchParams.get('id');
+      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      const table = type === 'apps' ? 'apps' : 'subs';
+      const { results } = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).all();
+      const row = results && results[0];
+      if (!row) return json({ ok: false, msg: '记录不存在' }, 404);
+      const files = safeParse(row.files, []);
+      for (const f of files) {
+        if (f && f.key) { try { await env.MEDIA.delete(f.key); } catch (e) {} }
+      }
+      await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run();
+      return json({ ok: true });
+    }
+    return json({ ok: false, msg: 'not found' }, 404);
+  }
+
+  // ---------- 需要登录 ----------
+  const auth = await authUser(req, env);
+  if (!auth.ok) return json({ ok: false, msg: auth.code === 503 ? '登录服务繁忙，请稍后重试' : '请先登录' }, auth.code);
+  const user = auth.user;
+
+  if (path === '/upload' && m === 'POST') return upload(req, env, user);
+  if (path === '/subs' && m === 'POST') return createSub(req, env, user);
+  if (path === '/subs/mine' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM subs WHERE uid=? ORDER BY created_at DESC LIMIT 100`
+    ).bind(user.id).all();
+    return json({ ok: true, items: (results || []).map(subOut) });
+  }
+  if (path === '/subs/withdraw' && m === 'POST') {
+    const b = await readJson(req);
+    if (!b.id) return json({ ok: false, msg: '缺少 id' }, 400);
+    const r = await env.DB.prepare(
+      `UPDATE subs SET status='withdrawn' WHERE id=? AND uid=? AND status='pending'`
+    ).bind(b.id, user.id).run();
+    return json({ ok: !!(r.meta && r.meta.changes) });
+  }
+  if (path === '/apps' && m === 'POST') return createApp(req, env, user);
+  if (path === '/apps/mine' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM apps WHERE uid=? ORDER BY created_at DESC LIMIT 20`
+    ).bind(user.id).all();
+    return json({ ok: true, items: (results || []).map(appOut) });
+  }
+  if (path === '/apps/withdraw' && m === 'POST') {
+    const b = await readJson(req);
+    if (!b.id) return json({ ok: false, msg: '缺少 id' }, 400);
+    const r = await env.DB.prepare(
+      `UPDATE apps SET status='withdrawn' WHERE id=? AND uid=? AND status='pending'`
+    ).bind(b.id, user.id).run();
+    return json({ ok: !!(r.meta && r.meta.changes) });
+  }
+  if (path === '/msgs' && m === 'GET') {
+    const { results } = await env.DB.prepare(
+      `SELECT * FROM msgs WHERE uid=? ORDER BY created_at DESC LIMIT 100`
+    ).bind(user.id).all();
+    const items = (results || []).map(r => ({
+      id: r.id, ok: !!r.ok, text: r.text, to: r.to_link, read: !!r.read, t: r.created_at
+    }));
+    return json({ ok: true, items, unread: items.filter(x => !x.read).length });
+  }
+  if (path === '/msgs/read' && m === 'POST') {
+    const b = await readJson(req).catch(() => ({}));
+    if (b.id) await env.DB.prepare(`UPDATE msgs SET read=1 WHERE id=? AND uid=?`).bind(b.id, user.id).run();
+    else await env.DB.prepare(`UPDATE msgs SET read=1 WHERE uid=?`).bind(user.id).run();
+    return json({ ok: true });
+  }
+
+  return json({ ok: false, msg: 'not found' }, 404);
+}
+
+/* ---------------- 登录校验 ---------------- */
+async function authUser(req, env) {
+  const h = req.headers.get('Authorization') || '';
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  if (!m) return { ok: false, code: 401 };
+  const token = m[1].trim();
+  if (!token) return { ok: false, code: 401 };
+
+  const ck = await sha256(token);
+  const hit = AUTH_CACHE.get(ck);
+  if (hit && hit.exp > Date.now()) return { ok: true, user: hit.user };
+
+  const base = env.AUTH_BASE || 'https://api.wayanshe.xyz';
+  for (const method of ['POST', 'GET']) {
+    let r;
+    try {
+      r = await fetch(base + '/auth/me', {
+        method,
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: method === 'POST' ? '{}' : undefined,
+        signal: AbortSignal.timeout(8000)
+      });
+    } catch (e) { continue; }
+    if (r.status === 404 || r.status === 405) continue;
+    if (r.status === 401 || r.status === 403) return { ok: false, code: 401 };
+    if (!r.ok) return { ok: false, code: 503 };
+    let b;
+    try { b = await r.json(); } catch (e) { continue; }
+    const cand = b.user || (b.data && (b.data.user || b.data)) || (b.result && (b.result.user || b.result)) || b;
+    const id = cand && (cand.id || cand.user_id || cand.uid || cand.openid || cand.openId);
+    if (id) {
+      const user = { id: String(id), name: cand.nickname || cand.name || cand.nick || '玩家' };
+      AUTH_CACHE.set(ck, { user, exp: Date.now() + 60000 });
+      return { ok: true, user };
+    }
+  }
+
+  const p = decodeJwt(token);
+  if (p && (p.sub || p.uid || p.id)) {
+    const user = { id: String(p.sub || p.uid || p.id), name: p.nickname || p.name || '玩家' };
+    AUTH_CACHE.set(ck, { user, exp: Date.now() + 60000 });
+    return { ok: true, user };
+  }
+  return { ok: false, code: 401 };
+}
+
+function decodeJwt(t) {
+  const parts = t.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const s = decodeURIComponent(escape(atob(b64)));
+    return JSON.parse(s);
+  } catch (e) { return null; }
+}
+
+/* ---------------- 上传 ---------------- */
+async function upload(req, env, user) {
+  const ctype = (req.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  const kind = ctype.startsWith('video/') ? 'video' : ctype.startsWith('image/') ? 'image' : '';
+  if (!kind) return json({ ok: false, msg: '只支持图片或视频' }, 415);
+
+  const max = (kind === 'video' ? LIMITS.vidMB : LIMITS.imgMB) * 1048576;
+  const cl = parseInt(req.headers.get('Content-Length') || '0', 10);
+  if (!cl) return json({ ok: false, msg: '缺少文件长度' }, 411);
+  if (cl > max) return json({ ok: false, msg: `文件超过 ${kind === 'video' ? LIMITS.vidMB : LIMITS.imgMB}MB` }, 413);
+  if (!req.body) return json({ ok: false, msg: '空文件' }, 400);
+
+  let name = 'file';
+  try { name = decodeURIComponent(req.headers.get('X-File-Name') || 'file'); } catch (e) {}
+  const ext0 = (name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '';
+  const ext = ext0.toLowerCase() || (kind === 'video' ? 'mp4' : 'jpg');
+
+  // 每小时上传次数限制
+  const since = Date.now() - 3600e3;
+  const cnt = await env.DB.prepare(`SELECT COUNT(*) AS c FROM uploads WHERE uid=? AND created_at>=?`).bind(user.id, since).first();
+  if (cnt && cnt.c >= LIMITS.uploadsPerHour) return json({ ok: false, msg: '上传过于频繁，请稍后再试' }, 429);
+
+  const d = new Date();
+  const ym = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  const key = `u/${user.id}/${ym}/${crypto.randomUUID()}.${ext}`;
+
+  const reader = req.body.getReader();
+  const first = await reader.read();
+  if (first.done) return json({ ok: false, msg: '空文件' }, 400);
+  const head = first.value.slice(0, 16);
+  const sniffed = sniffMime(head);
+  if (!sniffed || !sniffed.startsWith(kind + '/')) {
+    try { await reader.cancel(); } catch (e) {}
+    return json({ ok: false, msg: '文件格式不支持' }, 415);
+  }
+
+  let sent = first.value.length;
+  const stream = new ReadableStream({
+    start(c) { c.enqueue(first.value); },
+    async pull(c) {
+      try {
+        const r = await reader.read();
+        if (r.done) { c.close(); return; }
+        sent += r.value.length;
+        if (sent > max) { c.error(new Error('TOO_LARGE')); try { await reader.cancel(); } catch (e) {} return; }
+        c.enqueue(r.value);
+      } catch (e) { c.error(e); }
+    },
+    cancel(reason) { reader.cancel(reason).catch(() => {}); }
+  });
+
+  // R2.put 需要已知长度的流：用 FixedLengthStream 包一层
+  const fl = new FixedLengthStream(cl);
+  let pipeErr = null;
+  const piped = stream.pipeTo(fl.writable).catch(e => { pipeErr = e; });
+  try {
+    await env.MEDIA.put(key, fl.readable, {
+      httpMetadata: { contentType: sniffed, cacheControl: 'public, max-age=31536000, immutable' }
+    });
+    await piped;
+  } catch (e) {
+    try { await reader.cancel(); } catch (x) {}
+    if (String((e && e.message) || e).includes('TOO_LARGE') || String((pipeErr && pipeErr.message) || '').includes('TOO_LARGE')) {
+      return json({ ok: false, msg: '文件过大' }, 413);
+    }
+    throw e;
+  }
+  if (pipeErr) throw pipeErr;
+
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    `INSERT INTO uploads (id, uid, key, type, size, mime, created_at) VALUES (?,?,?,?,?,?,?)`
+  ).bind(id, user.id, key, kind, sent, sniffed, Date.now()).run();
+
+  return json({
+    ok: true,
+    key,
+    url: (env.PUBLIC_MEDIA || '') + '/' + key,
+    type: kind,
+    size: sent,
+    mime: sniffed,
+    name
+  });
+}
+
+function sniffMime(b) {
+  if (!b || b.length < 4) return '';
+  const u = new Uint8Array(b);
+  if (u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff) return 'image/jpeg';
+  if (u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) return 'image/png';
+  if (u[0] === 0x47 && u[1] === 0x49 && u[2] === 0x46) return 'image/gif';
+  if (u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 && u[10] === 0x42 && u[11] === 0x50) return 'image/webp';
+  if (u[4] === 0x66 && u[5] === 0x74 && u[6] === 0x79 && u[7] === 0x70) return 'video/mp4';
+  if (u[0] === 0x1a && u[1] === 0x45 && u[2] === 0xdf && u[3] === 0xa3) return 'video/webm';
+  return '';
+}
+
+/* ---------------- 投稿 ---------------- */
+async function createSub(req, env, user) {
+  const b = await readJson(req);
+  const map = String(b.map || '').trim();
+  const agent = String(b.agent || '').trim();
+  const side = String(b.side || '').trim();
+  const title = String(b.title || '').trim();
+  const desc = String(b.desc || '').trim();
+  const files = Array.isArray(b.files) ? b.files : [];
+
+  if (!MAP_IDS.has(map)) return json({ ok: false, msg: '请选择地图' }, 400);
+  if (!AGENT_IDS.has(agent)) return json({ ok: false, msg: '请选择特工' }, 400);
+  if (title.length < LIMITS.title[0] || title.length > LIMITS.title[1]) return json({ ok: false, msg: '标题需 4–30 字' }, 400);
+  if (desc.length < LIMITS.desc[0] || desc.length > LIMITS.desc[1]) return json({ ok: false, msg: '说明需 10–500 字' }, 400);
+  if (side && !['进攻', '防守', '通用'].includes(side)) return json({ ok: false, msg: '点位类型不正确' }, 400);
+
+  const imgs = files.filter(f => f && f.type === 'image');
+  const vids = files.filter(f => f && f.type === 'video');
+  if (!files.length) return json({ ok: false, msg: '请上传图片或视频' }, 400);
+  if (imgs.length > LIMITS.img) return json({ ok: false, msg: `图片最多 ${LIMITS.img} 张` }, 400);
+  if (vids.length > LIMITS.vid) return json({ ok: false, msg: `视频最多 ${LIMITS.vid} 个` }, 400);
+
+  const clean = [];
+  for (const f of files) {
+    const key = String((f && f.key) || '');
+    if (!key.startsWith(`u/${user.id}/`)) return json({ ok: false, msg: '文件归属不正确' }, 400);
+    const row = await env.DB.prepare(`SELECT * FROM uploads WHERE key=? AND uid=?`).bind(key, user.id).first();
+    if (!row) return json({ ok: false, msg: '文件不存在，请重新上传' }, 400);
+    clean.push({
+      key, type: row.type, size: row.size, mime: row.mime,
+      url: (env.PUBLIC_MEDIA || '') + '/' + key,
+      name: String((f && f.name) || '')
+    });
+  }
+
+  const pend = await env.DB.prepare(`SELECT COUNT(*) AS c FROM subs WHERE uid=? AND status='pending'`).bind(user.id).first();
+  if (pend && pend.c >= LIMITS.pendingPerUser) return json({ ok: false, msg: '你有投稿正在审核中，请等待审核完成' }, 429);
+
+  const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+  const today = await env.DB.prepare(`SELECT COUNT(*) AS c FROM subs WHERE uid=? AND created_at>=?`).bind(user.id, dayStart.getTime()).first();
+  if (today && today.c >= LIMITS.subsPerDay) return json({ ok: false, msg: '今日投稿次数已达上限' }, 429);
+
+  const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO subs (id, uid, uname, map, agent, side, title, descr, files, status, reason, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,'pending','',?)`
+  ).bind(id, user.id, user.name, map, agent, side, title, desc, JSON.stringify(clean), now).run();
+
+  return json({ ok: true, item: { id, uid: user.id, uname: user.name, map, agent, side, title, desc, files: clean, status: 'pending', reason: '', created_at: now } });
+}
+
+/* ---------------- 入驻 ---------------- */
+async function createApp(req, env, user) {
+  const b = await readJson(req);
+  const name = String(b.name || '').trim();
+  const dy = String(b.dy || '').trim();
+  const home = String(b.home || '').trim();
+  const bio = String(b.bio || '').trim();
+  const contact = String(b.contact || '').trim();
+  const tags = Array.isArray(b.tags) ? b.tags.slice(0, 5).map(x => String(x).slice(0, 20)) : [];
+  const files = Array.isArray(b.files) ? b.files.slice(0, 2) : [];
+
+  if (name.length < 2 || name.length > 20) return json({ ok: false, msg: '博主名称需 2–20 字' }, 400);
+  if (dy.length < 3 || dy.length > 30) return json({ ok: false, msg: '抖音号不正确' }, 400);
+  if (!/douyin\.com|iesdouyin\.com/i.test(home)) return json({ ok: false, msg: '请填写抖音主页链接' }, 400);
+  if (contact.length < 5) return json({ ok: false, msg: '请填写联系方式' }, 400);
+
+  const clean = [];
+  for (const f of files) {
+    if (!f || !f.key) { clean.push(null); continue; }
+    const key = String(f.key);
+    if (!key.startsWith(`u/${user.id}/`)) return json({ ok: false, msg: '文件归属不正确' }, 400);
+    const row = await env.DB.prepare(`SELECT * FROM uploads WHERE key=? AND uid=?`).bind(key, user.id).first();
+    if (!row) return json({ ok: false, msg: '文件不存在，请重新上传' }, 400);
+    clean.push({ key, type: row.type, size: row.size, mime: row.mime, url: (env.PUBLIC_MEDIA || '') + '/' + key });
+  }
+
+  const exist = await env.DB.prepare(
+    `SELECT COUNT(*) AS c FROM apps WHERE uid=? AND status IN ('pending','ok')`
+  ).bind(user.id).first();
+  if (exist && exist.c > 0) return json({ ok: false, msg: '你已有申请正在审核或已入驻' }, 409);
+
+  const id = 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const now = Date.now();
+  await env.DB.prepare(
+    `INSERT INTO apps (id, uid, uname, name, dy, home, bio, contact, tags, files, status, reason, created_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,'pending','',?)`
+  ).bind(id, user.id, user.name, name, dy, home, bio, contact, JSON.stringify(tags), JSON.stringify(clean), now).run();
+
+  return json({ ok: true, item: { id, uid: user.id, name, dy, home, bio, contact, tags, files: clean, status: 'pending', created_at: now } });
+}
+
+/* ---------------- 输出整形 ---------------- */
+function subOut(r) {
+  return {
+    id: r.id, uid: r.uid, uname: r.uname || '玩家', map: r.map, agent: r.agent,
+    side: r.side || '', title: r.title, desc: r.descr || '', files: safeParse(r.files, []),
+    status: r.status, reason: r.reason || '', t: r.created_at, rt: r.reviewed_at || 0
+  };
+}
+function appOut(r) {
+  return {
+    id: r.id, uid: r.uid, uname: r.uname || '', name: r.name, dy: r.dy, home: r.home,
+    bio: r.bio || '', contact: r.contact || '', tags: safeParse(r.tags, []),
+    files: safeParse(r.files, []), status: r.status, reason: r.reason || '',
+    t: r.created_at, rt: r.reviewed_at || 0
+  };
+}
+
+/* ---------------- 工具 ---------------- */
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: JSON_HEADERS });
+}
+async function readJson(req) {
+  try { return await req.json(); } catch (e) { return {}; }
+}
+function safeParse(s, d) {
+  try { const v = JSON.parse(s); return v == null ? d : v; } catch (e) { return d; }
+}
+async function sha256(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function safeEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function withCors(req, env, res) {
+  const origin = req.headers.get('Origin') || '';
+  const allow = String(env.ALLOW_ORIGIN || 'https://wayanshe.xyz').split(',').map(s => s.trim());
+  const ok = allow.includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin) || /^http:\/\/127\.0\.0\.1(:\d+)?$/.test(origin);
+  const h = new Headers(res.headers);
+  if (ok) {
+    h.set('Access-Control-Allow-Origin', origin);
+    h.set('Vary', 'Origin');
+    h.set('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
+    h.set('Access-Control-Allow-Headers', 'Authorization,Content-Type,X-File-Name,X-Admin-Token');
+    h.set('Access-Control-Max-Age', '86400');
+  }
+  return new Response(res.body, { status: res.status, headers: h });
+}
