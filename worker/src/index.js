@@ -35,13 +35,18 @@ async function route(req, env, url, path) {
 
   if (path === '/health' && m === 'GET') return json({ ok: true, ts: Date.now() });
 
+  // ---------- 媒体代理（防盗链） ----------
+  if (path.startsWith('/media/') && (m === 'GET' || m === 'HEAD')) {
+    return serveMedia(req, env, path.slice('/media/'.length));
+  }
+
   // ---------- 公开数据 ----------
   if (path === '/public/spots' && m === 'GET') {
     const { results } = await env.DB.prepare(
       `SELECT id, map, agent, side, title, descr, files, uname, created_at FROM subs WHERE status='ok' ORDER BY created_at DESC`
     ).all();
     const items = (results || []).map(r => {
-      const files = safeParse(r.files, []);
+      const files = safeParse(r.files, []).map(f => fixFile(env, f));
       const cover = (files.find(f => f && f.type === 'image') || {}).url || '';
       return {
         id: r.id, map: r.map, agent: r.agent, side: r.side || '', title: r.title,
@@ -56,7 +61,7 @@ async function route(req, env, url, path) {
       `SELECT id, name, dy, home, bio, tags, files, created_at FROM apps WHERE status='ok' ORDER BY created_at DESC`
     ).all();
     const items = (results || []).map(r => {
-      const files = safeParse(r.files, []);
+      const files = safeParse(r.files, []).map(f => fixFile(env, f));
       const av = files[0], bg = files[1];
       return {
         id: r.id, name: r.name, dy: r.dy, home: r.home, bio: r.bio || '',
@@ -77,12 +82,12 @@ async function route(req, env, url, path) {
         const { results } = await env.DB.prepare(
           `SELECT * FROM apps WHERE status=? ORDER BY created_at DESC LIMIT 200`
         ).bind(status).all();
-        return json({ ok: true, items: (results || []).map(appOut) });
+        return json({ ok: true, items: (results || []).map(r => appOut(r, env)) });
       }
       const { results } = await env.DB.prepare(
         `SELECT * FROM subs WHERE status=? ORDER BY created_at DESC LIMIT 200`
       ).bind(status).all();
-      return json({ ok: true, items: (results || []).map(subOut) });
+      return json({ ok: true, items: (results || []).map(r => subOut(r, env)) });
     }
     if (path === '/admin/review' && m === 'POST') {
       const b = await readJson(req);
@@ -151,7 +156,7 @@ async function route(req, env, url, path) {
     const { results } = await env.DB.prepare(
       `SELECT * FROM subs WHERE uid=? ORDER BY created_at DESC LIMIT 100`
     ).bind(user.id).all();
-    return json({ ok: true, items: (results || []).map(subOut) });
+    return json({ ok: true, items: (results || []).map(r => subOut(r, env)) });
   }
   if (path === '/subs/withdraw' && m === 'POST') {
     const b = await readJson(req);
@@ -166,7 +171,7 @@ async function route(req, env, url, path) {
     const { results } = await env.DB.prepare(
       `SELECT * FROM apps WHERE uid=? ORDER BY created_at DESC LIMIT 20`
     ).bind(user.id).all();
-    return json({ ok: true, items: (results || []).map(appOut) });
+    return json({ ok: true, items: (results || []).map(r => appOut(r, env)) });
   }
   if (path === '/apps/withdraw' && m === 'POST') {
     const b = await readJson(req);
@@ -328,7 +333,7 @@ async function upload(req, env, user) {
   return json({
     ok: true,
     key,
-    url: (env.PUBLIC_MEDIA || '') + '/' + key,
+    url: mediaUrl(env, key),
     type: kind,
     size: sent,
     mime: sniffed,
@@ -378,7 +383,7 @@ async function createSub(req, env, user) {
     if (!row) return json({ ok: false, msg: '文件不存在，请重新上传' }, 400);
     clean.push({
       key, type: row.type, size: row.size, mime: row.mime,
-      url: (env.PUBLIC_MEDIA || '') + '/' + key,
+      url: mediaUrl(env, key),
       name: String((f && f.name) || '')
     });
   }
@@ -423,7 +428,7 @@ async function createApp(req, env, user) {
     if (!key.startsWith(`u/${user.id}/`)) return json({ ok: false, msg: '文件归属不正确' }, 400);
     const row = await env.DB.prepare(`SELECT * FROM uploads WHERE key=? AND uid=?`).bind(key, user.id).first();
     if (!row) return json({ ok: false, msg: '文件不存在，请重新上传' }, 400);
-    clean.push({ key, type: row.type, size: row.size, mime: row.mime, url: (env.PUBLIC_MEDIA || '') + '/' + key });
+    clean.push({ key, type: row.type, size: row.size, mime: row.mime, url: mediaUrl(env, key) });
   }
 
   const exist = await env.DB.prepare(
@@ -442,18 +447,19 @@ async function createApp(req, env, user) {
 }
 
 /* ---------------- 输出整形 ---------------- */
-function subOut(r) {
+function subOut(r, env) {
   return {
     id: r.id, uid: r.uid, uname: r.uname || '玩家', map: r.map, agent: r.agent,
-    side: r.side || '', title: r.title, desc: r.descr || '', files: safeParse(r.files, []),
+    side: r.side || '', title: r.title, desc: r.descr || '',
+    files: safeParse(r.files, []).map(f => fixFile(env, f)),
     status: r.status, reason: r.reason || '', t: r.created_at, rt: r.reviewed_at || 0
   };
 }
-function appOut(r) {
+function appOut(r, env) {
   return {
     id: r.id, uid: r.uid, uname: r.uname || '', name: r.name, dy: r.dy, home: r.home,
     bio: r.bio || '', contact: r.contact || '', tags: safeParse(r.tags, []),
-    files: safeParse(r.files, []), status: r.status, reason: r.reason || '',
+    files: safeParse(r.files, []).map(f => fixFile(env, f)), status: r.status, reason: r.reason || '',
     t: r.created_at, rt: r.reviewed_at || 0
   };
 }
@@ -491,4 +497,74 @@ function withCors(req, env, res) {
     h.set('Access-Control-Max-Age', '86400');
   }
   return new Response(res.body, { status: res.status, headers: h });
+}
+
+/* ---------------- 媒体代理（防盗链） ----------------
+ * 所有投稿图片/视频统一走 /media/<key>，不再暴露 R2 公共域名。
+ * Referer 在白名单内才放行；空 Referer 放行（用户直接打开、后台新标签预览、部分手机浏览器不带 Referer）。 */
+function mediaUrl(env, key) {
+  return (env.MEDIA_BASE || '') + '/media/' + key;
+}
+function fixFile(env, f) {
+  return f && f.key ? Object.assign({}, f, { url: mediaUrl(env, f.key) }) : f;
+}
+function refererAllowed(ref) {
+  try {
+    const h = new URL(ref).hostname;
+    return h === 'wayanshe.xyz' || h.endsWith('.wayanshe.xyz')
+      || h === 'lhc8055.github.io' || h === 'localhost' || h === '127.0.0.1';
+  } catch (e) { return false; }
+}
+function parseRange(header, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(header || '').trim());
+  if (!m || (!m[1] && !m[2])) return null;
+  let start, end;
+  if (!m[1]) { // bytes=-500 最后 500 字节
+    const n = parseInt(m[2], 10);
+    if (!n) return null;
+    start = Math.max(0, size - n); end = size - 1;
+  } else {
+    start = parseInt(m[1], 10);
+    end = m[2] ? Math.min(size - 1, parseInt(m[2], 10)) : size - 1;
+  }
+  if (start > end || start >= size) return 'unsatisfiable';
+  return { offset: start, length: end - start + 1, end };
+}
+async function serveMedia(req, env, key) {
+  key = decodeURIComponent(key).replace(/^\/+/, '');
+  if (!key || key.includes('..')) return json({ ok: false, msg: 'not found' }, 404);
+
+  const ref = req.headers.get('Referer') || '';
+  if (ref && !refererAllowed(ref)) return json({ ok: false, msg: '禁止外链访问' }, 403);
+
+  const meta = await env.MEDIA.head(key);
+  if (!meta) return json({ ok: false, msg: 'not found' }, 404);
+
+  const size = meta.size;
+  const h = new Headers();
+  h.set('Content-Type', (meta.httpMetadata && meta.httpMetadata.contentType) || 'application/octet-stream');
+  h.set('Cache-Control', (meta.httpMetadata && meta.httpMetadata.cacheControl) || 'public, max-age=31536000, immutable');
+  h.set('Accept-Ranges', 'bytes');
+  if (meta.httpEtag) h.set('ETag', meta.httpEtag);
+
+  let status = 200, opts, len = size;
+  const range = req.headers.get('Range');
+  if (range) {
+    const r = parseRange(range, size);
+    if (r === 'unsatisfiable') {
+      h.set('Content-Range', `bytes */${size}`);
+      return new Response(null, { status: 416, headers: h });
+    }
+    if (r) {
+      opts = { range: { offset: r.offset, length: r.length } };
+      len = r.length; status = 206;
+      h.set('Content-Range', `bytes ${r.offset}-${r.end}/${size}`);
+    }
+  }
+  h.set('Content-Length', String(len));
+  if (req.method === 'HEAD') return new Response(null, { status, headers: h });
+
+  const obj = await env.MEDIA.get(key, opts);
+  if (!obj) return json({ ok: false, msg: 'not found' }, 404);
+  return new Response(obj.body, { status, headers: h });
 }
