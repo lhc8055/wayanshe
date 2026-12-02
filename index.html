@@ -1926,7 +1926,7 @@ function apPaint(){
 function subRefreshDot(){const a=$('#dock a[data-nav="me"]');if(!a)return;let d=$('.ddot',a);if(!d){d=document.createElement('i');d.className='ddot';a.appendChild(d)}d.classList.toggle('on',SubAPI.unread()>0)}
 const subRerender=()=>{const n=cur;if(n==='submit'||n==='mysubs'||n==='inbox'||n==='apply'){const v=$('.view.on');if(v){v.innerHTML=VIEWS[n]();reveal(v)}}};
 window.addEventListener('wys:subs',()=>{subRefreshDot();if(cur==='mysubs'||cur==='inbox')subRerender();else if(cur==='apply'&&SubAPI.myApp())subRerender()});
-window.addEventListener('wys:public',()=>{if(cur==='items'){const v=$('.view.on');if(v){v.innerHTML=VIEWS.items();reveal(v)}}});
+window.addEventListener('wys:public',()=>{if(cur!=='items'&&cur!=='spots')return;const v=$('.view.on');if(v){v.innerHTML=cur==='items'?VIEWS.items():VIEWS.spots(ARG);reveal(v)}});
 window.addEventListener('wys:auth',()=>{subRefreshDot();subRerender();SubAPI.loadAll(true)});
 setTimeout(async()=>{subRefreshDot();if(Auth.token)await SubAPI.loadAll(true);const n=SubAPI.unread();if(n)toast('你有 '+n+' 条审核通知，去「我的」查看')},2200);
 setInterval(()=>{if(Auth.token)SubAPI.loadAll(true);if(cur==='items')SubAPI.loadPublic()},60000);
