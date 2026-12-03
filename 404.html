@@ -213,7 +213,7 @@
 
 
 <script>
-/* 短信宝通道 v4：修图形码重复刷新 */
+/* 短信宝通道 v5 */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
@@ -288,23 +288,24 @@
         });
     }
 
-    // 2) 绑定：先本地用短信宝验一次，通过了再交给原后端
+    // 2) 绑定：短信宝先验一次（只记录结果），最终以原后端返回为准
     if (/\/auth\/phone\/bind$/.test(s) && method.toUpperCase() === 'POST') {
       var body = {};
       try { body = JSON.parse((o && o.body) || '{}'); } catch (e) {}
-      return of(API + '/api/smsbao/verify?phone=' + encodeURIComponent(body.phone || '') +
+      var pre = of(API + '/api/smsbao/verify?phone=' + encodeURIComponent(body.phone || '') +
         '&code=' + encodeURIComponent(body.code || '') +
         '&captchaId=' + encodeURIComponent(capId || ''), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (!d.ok) return jsonRes({ message: d.msg || '验证码错误' }, 400);
-          return of(u, o);   // 短信宝验过了，再走原后端绑定
-        });
+        .catch(function () { return { ok: false }; });
+      return pre.then(function (d) {
+        window.__sbLastVerify = d;         // 便于排错
+        return of(u, o);                   // 无论预验结果，都交给原后端
+      });
     }
 
     return of(u, o);
   };
-  window.__sbV = 'v4';
+  window.__sbV = 'v5';
 })();
 
 </script>
