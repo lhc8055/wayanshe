@@ -1,5 +1,5 @@
 // 由 extract-seed.js 从 index.html 自动生成；禁止手改
-// 前端自己部署后用 `curl -X POST "https://wys-subs.pages.dev/admin/content/seed" -H "X-Admin-Token: $TOKEN" -H "Content-Type: application/json" -d "{}"` 一键灌库
+// 灌库：curl -X POST "https://wys-subs.pages.dev/admin/content/seed" -H "X-Admin-Token: $TOKEN" -H "Content-Type: application/json" -d "{}"
 export const SEED = {
   "agents": [
     {
@@ -341,8 +341,431 @@ export const SEED = {
           "在区域内禁锢所有敌人。"
         ]
       ]
+    },
+    {
+      "id": "hush",
+      "name": "遐思",
+      "en": "Hush",
+      "role": "决斗",
+      "desc": "负责突破与创造首杀机会。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "iso",
+      "name": "壹决",
+      "en": "Iso",
+      "role": "决斗",
+      "desc": "负责突破与创造首杀机会。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "neon",
+      "name": "霓虹",
+      "en": "Neon",
+      "role": "决斗",
+      "desc": "负责突破与创造首杀机会。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "yoru",
+      "name": "夜露",
+      "en": "Yoru",
+      "role": "决斗",
+      "desc": "负责突破与创造首杀机会。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "waylay",
+      "name": "幻棱",
+      "en": "Waylay",
+      "role": "决斗",
+      "desc": "负责突破与创造首杀机会。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "reyna",
+      "name": "芮娜",
+      "en": "Reyna",
+      "role": "决斗",
+      "desc": "负责突破与创造首杀机会。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "gekko",
+      "name": "盖可",
+      "en": "Gekko",
+      "role": "先锋",
+      "desc": "负责获取信息并为队友创造进场条件。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "fade",
+      "name": "黑梦",
+      "en": "Fade",
+      "role": "先锋",
+      "desc": "负责获取信息并为队友创造进场条件。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "breach",
+      "name": "铁臂",
+      "en": "Breach",
+      "role": "先锋",
+      "desc": "负责获取信息并为队友创造进场条件。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "tejo",
+      "name": "钛狐",
+      "en": "Tejo",
+      "role": "先锋",
+      "desc": "负责获取信息并为队友创造进场条件。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "kayo",
+      "name": "K/O",
+      "en": "KAY/O",
+      "role": "先锋",
+      "desc": "负责获取信息并为队友创造进场条件。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "skye",
+      "name": "斯凯",
+      "en": "Skye",
+      "role": "先锋",
+      "desc": "负责获取信息并为队友创造进场条件。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "miks",
+      "name": "迷核",
+      "en": "Miks",
+      "role": "控场",
+      "desc": "通过烟雾与区域技能切割战场。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "harbor",
+      "name": "海神",
+      "en": "Harbor",
+      "role": "控场",
+      "desc": "通过烟雾与区域技能切割战场。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "astra",
+      "name": "星礈",
+      "en": "Astra",
+      "role": "控场",
+      "desc": "通过烟雾与区域技能切割战场。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "clove",
+      "name": "暮蝶",
+      "en": "Clove",
+      "role": "控场",
+      "desc": "通过烟雾与区域技能切割战场。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "deadlock",
+      "name": "钢锁",
+      "en": "Deadlock",
+      "role": "哨卫",
+      "desc": "负责守点、监控侧翼并延缓对手。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "chamber",
+      "name": "尚勃勒",
+      "en": "Chamber",
+      "role": "哨卫",
+      "desc": "负责守点、监控侧翼并延缓对手。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "vyse",
+      "name": "维斯",
+      "en": "Vyse",
+      "role": "哨卫",
+      "desc": "负责守点、监控侧翼并延缓对手。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
+    },
+    {
+      "id": "veto",
+      "name": "禁灭",
+      "en": "Veto",
+      "role": "哨卫",
+      "desc": "负责守点、监控侧翼并延缓对手。",
+      "tip": "该特工的技能说明与实战建议正在整理，后续会补充。",
+      "sk": []
     }
   ],
+  "ag30": [
+    {
+      "role": "决斗",
+      "id": "raze",
+      "name": "雷兹",
+      "en": "Raze",
+      "icon": "https://media.valorant-api.com/agents/f94c3b30-42be-e959-889c-5aa313dba261/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "hush",
+      "name": "遐思",
+      "en": "Hush",
+      "icon": "https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "phoenix",
+      "name": "不死鸟",
+      "en": "Phoenix",
+      "icon": "https://media.valorant-api.com/agents/eb93336a-449b-9c1b-0a54-a891f7921d69/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "iso",
+      "name": "壹决",
+      "en": "Iso",
+      "icon": "https://media.valorant-api.com/agents/0e38b510-41a8-5780-5e8f-568b2a4f2d6c/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "neon",
+      "name": "霓虹",
+      "en": "Neon",
+      "icon": "https://media.valorant-api.com/agents/bb2a4828-46eb-8cd1-e765-15848195d751/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "yoru",
+      "name": "夜露",
+      "en": "Yoru",
+      "icon": "https://media.valorant-api.com/agents/7f94d92c-4234-0a36-9646-3a87eb8b5c89/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "waylay",
+      "name": "幻棱",
+      "en": "Waylay",
+      "icon": "https://media.valorant-api.com/agents/df1cb487-4902-002e-5c17-d28e83e78588/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "reyna",
+      "name": "芮娜",
+      "en": "Reyna",
+      "icon": "https://media.valorant-api.com/agents/a3bfb853-43b2-7238-a4f1-ad90e9e46bcc/displayicon.png"
+    },
+    {
+      "role": "决斗",
+      "id": "jett",
+      "name": "捷风",
+      "en": "Jett",
+      "icon": "https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "gekko",
+      "name": "盖可",
+      "en": "Gekko",
+      "icon": "https://media.valorant-api.com/agents/e370fa57-4757-3604-3648-499e1f642d3f/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "fade",
+      "name": "黑梦",
+      "en": "Fade",
+      "icon": "https://media.valorant-api.com/agents/dade69b4-4f5a-8528-247b-219e5a1facd6/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "breach",
+      "name": "铁臂",
+      "en": "Breach",
+      "icon": "https://media.valorant-api.com/agents/5f8d3a7f-467b-97f3-062c-13acf203c006/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "tejo",
+      "name": "钛狐",
+      "en": "Tejo",
+      "icon": "https://media.valorant-api.com/agents/b444168c-4e35-8076-db47-ef9bf368f384/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "kayo",
+      "name": "K/O",
+      "en": "KAY/O",
+      "icon": "https://media.valorant-api.com/agents/601dbbe7-43ce-be57-2a40-4abd24953621/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "skye",
+      "name": "斯凯",
+      "en": "Skye",
+      "icon": "https://media.valorant-api.com/agents/6f2a04ca-43e0-be17-7f36-b3908627744d/displayicon.png"
+    },
+    {
+      "role": "先锋",
+      "id": "sova",
+      "name": "猎枭",
+      "en": "Sova",
+      "icon": "https://media.valorant-api.com/agents/320b2a48-4d9b-a075-30f1-1f93a9b638fa/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "miks",
+      "name": "迷核",
+      "en": "Miks",
+      "icon": "https://media.valorant-api.com/agents/7c8a4701-4de6-9355-b254-e09bc2a34b72/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "harbor",
+      "name": "海神",
+      "en": "Harbor",
+      "icon": "https://media.valorant-api.com/agents/95b78ed7-4637-86d9-7e41-71ba8c293152/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "viper",
+      "name": "蝰蛇",
+      "en": "Viper",
+      "icon": "https://media.valorant-api.com/agents/707eab51-4836-f488-046a-cda6bf494859/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "astra",
+      "name": "星礈",
+      "en": "Astra",
+      "icon": "https://media.valorant-api.com/agents/41fb69c1-4189-7b37-f117-bcaf1e96f1bf/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "brimstone",
+      "name": "炼狱",
+      "en": "Brimstone",
+      "icon": "https://media.valorant-api.com/agents/9f0d8ba9-4140-b941-57d3-a7ad57c6b417/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "clove",
+      "name": "暮蝶",
+      "en": "Clove",
+      "icon": "https://media.valorant-api.com/agents/1dbf2edd-4729-0984-3115-daa5eed44993/displayicon.png"
+    },
+    {
+      "role": "控场",
+      "id": "omen",
+      "name": "幽影",
+      "en": "Omen",
+      "icon": "https://media.valorant-api.com/agents/8e253930-4c05-31dd-1b6c-968525494517/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "deadlock",
+      "name": "钢锁",
+      "en": "Deadlock",
+      "icon": "https://media.valorant-api.com/agents/cc8b64c8-4b25-4ff9-6e7f-37b4da43d235/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "chamber",
+      "name": "尚勃勒",
+      "en": "Chamber",
+      "icon": "https://media.valorant-api.com/agents/22697a3d-45bf-8dd7-4fec-84a9e28c69d7/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "cypher",
+      "name": "零",
+      "en": "Cypher",
+      "icon": "https://media.valorant-api.com/agents/117ed9e3-49f3-6512-3ccf-0cada7e3823b/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "killjoy",
+      "name": "奇乐",
+      "en": "Killjoy",
+      "icon": "https://media.valorant-api.com/agents/1e58de9c-4950-5125-93e9-a0aee9f98746/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "vyse",
+      "name": "维斯",
+      "en": "Vyse",
+      "icon": "https://media.valorant-api.com/agents/efba5359-4016-a1e5-7626-b1ae76895940/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "veto",
+      "name": "禁灭",
+      "en": "Veto",
+      "icon": "https://media.valorant-api.com/agents/92eeef5d-43b5-1d4a-8d03-b3927a09034b/displayicon.png"
+    },
+    {
+      "role": "哨卫",
+      "id": "sage",
+      "name": "贤者",
+      "en": "Sage",
+      "icon": "https://media.valorant-api.com/agents/569fdd95-4d10-43ab-ca70-79becc718b46/displayicon.png"
+    }
+  ],
+  "agimg": {
+    "jett": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/JETT.png",
+    "raze": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/RAZE.png",
+    "phoenix": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/PHOENIX.png",
+    "sova": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/SOVA.png",
+    "brimstone": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/BRIMSTONE.png",
+    "viper": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/VIPER.png",
+    "omen": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/OMEN.png",
+    "sage": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/SAGE.png",
+    "cypher": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/CYPHER.png",
+    "killjoy": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/KILLJOY.png",
+    "iso": "https://patchwiki.biligame.com/images/valorant/2/2d/kkhuelmqb37doop4d4b7n992pdqmanu.png",
+    "waylay": "https://patchwiki.biligame.com/images/valorant/2/2e/a312585jf5qcwu2inqooem9flovzc18.png",
+    "tejo": "https://patchwiki.biligame.com/images/valorant/d/d7/tllop0jrh5c4mzbcktiyrlc0lprahso.png",
+    "clove": "https://patchwiki.biligame.com/images/valorant/b/b9/nac3ar7sbkgdgr8pu3uyjatqadv9wqo.png",
+    "vyse": "https://patchwiki.biligame.com/images/valorant/5/58/kwta885x0uf5uexnn5f2hmvolaxou8h.png",
+    "veto": "https://patchwiki.biligame.com/images/valorant/2/22/r0qk5o2sqpbyb3wxyuna3twrqy1hkeu.png",
+    "miks": "https://patchwiki.biligame.com/images/valorant/b/ba/hz596fihzk28a8say2hvw3ocxbv1vkq.png",
+    "astra": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/ASTRA.png",
+    "deadlock": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Deadlok.png",
+    "yoru": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Yoru_Rework_Key_Art_Final.png",
+    "harbor": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Harbor.png",
+    "fade": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Fade.png",
+    "gekko": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Gekko.png",
+    "kayo": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/KAY_O.png",
+    "skye": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/SKYE.png",
+    "breach": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/BREACH.png",
+    "chamber": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/CHAMBER.png",
+    "neon": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Neon.png",
+    "reyna": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/REYNA.png"
+  },
   "maps": [
     {
       "id": "haven",
@@ -4903,253 +5326,16 @@ export const SEED = {
     "abyss": "https://i.imgs.ovh/2026/11/22/e895b169466e0041e4a565591dcefdb3.png",
     "tianshu": "https://i.imgs.ovh/2026/11/22/86fdc79a8464bc2f18e262c3f05ad7e5.png"
   },
-  "ag30": [
-    [
-      "决斗",
-      "raze",
-      "雷兹",
-      "Raze",
-      "f94c3b30-42be-e959-889c-5aa313dba261"
-    ],
-    [
-      "决斗",
-      "hush",
-      "遐思",
-      "Hush",
-      "ddd5a15c-4fbe-42fa-3789-11a55ca5ee04"
-    ],
-    [
-      "决斗",
-      "phoenix",
-      "不死鸟",
-      "Phoenix",
-      "eb93336a-449b-9c1b-0a54-a891f7921d69"
-    ],
-    [
-      "决斗",
-      "iso",
-      "壹决",
-      "Iso",
-      "0e38b510-41a8-5780-5e8f-568b2a4f2d6c"
-    ],
-    [
-      "决斗",
-      "neon",
-      "霓虹",
-      "Neon",
-      "bb2a4828-46eb-8cd1-e765-15848195d751"
-    ],
-    [
-      "决斗",
-      "yoru",
-      "夜露",
-      "Yoru",
-      "7f94d92c-4234-0a36-9646-3a87eb8b5c89"
-    ],
-    [
-      "决斗",
-      "waylay",
-      "幻棱",
-      "Waylay",
-      "df1cb487-4902-002e-5c17-d28e83e78588"
-    ],
-    [
-      "决斗",
-      "reyna",
-      "芮娜",
-      "Reyna",
-      "a3bfb853-43b2-7238-a4f1-ad90e9e46bcc"
-    ],
-    [
-      "决斗",
-      "jett",
-      "捷风",
-      "Jett",
-      "add6443a-41bd-e414-f6ad-e58d267f4e95"
-    ],
-    [
-      "先锋",
-      "gekko",
-      "盖可",
-      "Gekko",
-      "e370fa57-4757-3604-3648-499e1f642d3f"
-    ],
-    [
-      "先锋",
-      "fade",
-      "黑梦",
-      "Fade",
-      "dade69b4-4f5a-8528-247b-219e5a1facd6"
-    ],
-    [
-      "先锋",
-      "breach",
-      "铁臂",
-      "Breach",
-      "5f8d3a7f-467b-97f3-062c-13acf203c006"
-    ],
-    [
-      "先锋",
-      "tejo",
-      "钛狐",
-      "Tejo",
-      "b444168c-4e35-8076-db47-ef9bf368f384"
-    ],
-    [
-      "先锋",
-      "kayo",
-      "K/O",
-      "KAY/O",
-      "601dbbe7-43ce-be57-2a40-4abd24953621"
-    ],
-    [
-      "先锋",
-      "skye",
-      "斯凯",
-      "Skye",
-      "6f2a04ca-43e0-be17-7f36-b3908627744d"
-    ],
-    [
-      "先锋",
-      "sova",
-      "猎枭",
-      "Sova",
-      "320b2a48-4d9b-a075-30f1-1f93a9b638fa"
-    ],
-    [
-      "控场",
-      "miks",
-      "迷核",
-      "Miks",
-      "7c8a4701-4de6-9355-b254-e09bc2a34b72"
-    ],
-    [
-      "控场",
-      "harbor",
-      "海神",
-      "Harbor",
-      "95b78ed7-4637-86d9-7e41-71ba8c293152"
-    ],
-    [
-      "控场",
-      "viper",
-      "蝰蛇",
-      "Viper",
-      "707eab51-4836-f488-046a-cda6bf494859"
-    ],
-    [
-      "控场",
-      "astra",
-      "星礈",
-      "Astra",
-      "41fb69c1-4189-7b37-f117-bcaf1e96f1bf"
-    ],
-    [
-      "控场",
-      "brimstone",
-      "炼狱",
-      "Brimstone",
-      "9f0d8ba9-4140-b941-57d3-a7ad57c6b417"
-    ],
-    [
-      "控场",
-      "clove",
-      "暮蝶",
-      "Clove",
-      "1dbf2edd-4729-0984-3115-daa5eed44993"
-    ],
-    [
-      "控场",
-      "omen",
-      "幽影",
-      "Omen",
-      "8e253930-4c05-31dd-1b6c-968525494517"
-    ],
-    [
-      "哨卫",
-      "deadlock",
-      "钢锁",
-      "Deadlock",
-      "cc8b64c8-4b25-4ff9-6e7f-37b4da43d235"
-    ],
-    [
-      "哨卫",
-      "chamber",
-      "尚勃勒",
-      "Chamber",
-      "22697a3d-45bf-8dd7-4fec-84a9e28c69d7"
-    ],
-    [
-      "哨卫",
-      "cypher",
-      "零",
-      "Cypher",
-      "117ed9e3-49f3-6512-3ccf-0cada7e3823b"
-    ],
-    [
-      "哨卫",
-      "killjoy",
-      "奇乐",
-      "Killjoy",
-      "1e58de9c-4950-5125-93e9-a0aee9f98746"
-    ],
-    [
-      "哨卫",
-      "vyse",
-      "维斯",
-      "Vyse",
-      "efba5359-4016-a1e5-7626-b1ae76895940"
-    ],
-    [
-      "哨卫",
-      "veto",
-      "禁灭",
-      "Veto",
-      "92eeef5d-43b5-1d4a-8d03-b3927a09034b"
-    ],
-    [
-      "哨卫",
-      "sage",
-      "贤者",
-      "Sage",
-      "569fdd95-4d10-43ab-ca70-79becc718b46"
-    ]
-  ],
-  "agimg": {
-    "jett": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/JETT.png",
-    "raze": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/RAZE.png",
-    "phoenix": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/PHOENIX.png",
-    "sova": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/SOVA.png",
-    "brimstone": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/BRIMSTONE.png",
-    "viper": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/VIPER.png",
-    "omen": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/OMEN.png",
-    "sage": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/SAGE.png",
-    "cypher": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/CYPHER.png",
-    "killjoy": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/KILLJOY.png",
-    "iso": "https://patchwiki.biligame.com/images/valorant/2/2d/kkhuelmqb37doop4d4b7n992pdqmanu.png",
-    "waylay": "https://patchwiki.biligame.com/images/valorant/2/2e/a312585jf5qcwu2inqooem9flovzc18.png",
-    "tejo": "https://patchwiki.biligame.com/images/valorant/d/d7/tllop0jrh5c4mzbcktiyrlc0lprahso.png",
-    "clove": "https://patchwiki.biligame.com/images/valorant/b/b9/nac3ar7sbkgdgr8pu3uyjatqadv9wqo.png",
-    "vyse": "https://patchwiki.biligame.com/images/valorant/5/58/kwta885x0uf5uexnn5f2hmvolaxou8h.png",
-    "veto": "https://patchwiki.biligame.com/images/valorant/2/22/r0qk5o2sqpbyb3wxyuna3twrqy1hkeu.png",
-    "miks": "https://patchwiki.biligame.com/images/valorant/b/ba/hz596fihzk28a8say2hvw3ocxbv1vkq.png",
-    "astra": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/ASTRA.png",
-    "deadlock": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Deadlok.png",
-    "yoru": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Yoru_Rework_Key_Art_Final.png",
-    "harbor": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Harbor.png",
-    "fade": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Fade.png",
-    "gekko": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Gekko.png",
-    "kayo": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/KAY_O.png",
-    "skye": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/SKYE.png",
-    "breach": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/BREACH.png",
-    "chamber": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/CHAMBER.png",
-    "neon": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/Neon.png",
-    "reyna": "https://game.gtimg.cn/images/val/wallpaper/thumbpic/REYNA.png"
-  },
   "hero_images": [
     "",
     "",
     ""
+  ],
+  "poster_imgs": [
+    "https://i.imgs.ovh/2026/11/28/42849eaec2683ab85a3315956c2fa864.jpg",
+    "https://i.imgs.ovh/2026/11/28/f297adf79f1a17798f88c06f7722bf32.jpg",
+    "https://i.imgs.ovh/2026/11/28/17df7aa594bc43dc85abd853da9e0ba0.jpg",
+    "https://i.imgs.ovh/2026/11/28/6074b6051dc1f2bfaee294cb77f95f4b.jpg"
   ],
   "poster_hrefs": [
     "#/items",
@@ -5483,11 +5669,5 @@ export const SEED = {
       ],
       "art": "<div class=\"lay\" data-d=\".4\"><i class=\"glow\"></i></div>"
     }
-  ],
-  "poster_imgs": [
-    "https://i.imgs.ovh/2026/11/28/42849eaec2683ab85a3315956c2fa864.jpg",
-    "https://i.imgs.ovh/2026/11/28/f297adf79f1a17798f88c06f7722bf32.jpg",
-    "https://i.imgs.ovh/2026/11/28/17df7aa594bc43dc85abd853da9e0ba0.jpg",
-    "https://i.imgs.ovh/2026/11/28/6074b6051dc1f2bfaee294cb77f95f4b.jpg"
   ]
 };

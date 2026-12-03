@@ -102,46 +102,51 @@
    启动时异步拉后端 /public/content 覆盖常量，失败就用页面内嵌的静态数组兜底。
    这样改数据不用再改 HTML / 重新部署站点，只要后台调一下接口。 */
 ;(function(){
-  const KEYS=['AGENTS','MAPS','WEAPONS','SKINRANK','BLOGGERS','MINIMAPS','AG30','AGIMG','HERO_IMAGES','POSTER_IMGS','POSTER_HREFS','HERO','UTILS','ECO','ARTICLES'];
-  function deepMerge(tgt,src){
-    if(src==null||src===undefined) return;
-    if(Array.isArray(tgt)&&Array.isArray(src)){ src.forEach((v,i)=>tgt[i]=v); tgt.length=Math.max(tgt.length,src.length); return; }
-    if(typeof tgt==='object'&&typeof src==='object'){
-      for(const k of Object.keys(src)){
-        if(src[k]!=null&&typeof src[k]==='object'&&!Array.isArray(src[k])&&tgt[k]&&typeof tgt[k]==='object') deepMerge(tgt[k],src[k]);
-        else tgt[k]=src[k];
-      }
+  // 保留原引用、只换内容：AGENTS/AG30 等已被 ALL、byId、ag30() 等闭包引用，
+  // 直接换成新数组会让那些引用继续指向旧数据，所以必须「清空再填充」。
+  // 同时做结构校验：类型对不上就跳过，绝不让后端数据把页面搞坏。
+  const ty=v=>Array.isArray(v)?'array':(v===null?'null':typeof v);
+  function replaceContent(tgt,src){
+    if(src==null) return false;
+    if(Array.isArray(tgt)){
+      if(!Array.isArray(src)||!src.length) return false;
+      if(tgt.length&&ty(tgt[0])!==ty(src[0])) return false;
+      tgt.length=0; for(let i=0;i<src.length;i++) tgt.push(src[i]);
+      return true;
     }
+    if(ty(tgt)==='object'){
+      if(ty(src)!=='object'||!Object.keys(src).length) return false;
+      for(const k of Object.keys(tgt)) delete tgt[k];
+      for(const k of Object.keys(src)) tgt[k]=src[k];
+      return true;
+    }
+    return false;
   }
-  // 合并 SubAPI 已经有的 loadPublic 机制
+  const PAIRS=[['agents',()=>AGENTS],['ag30',()=>AG30],['agimg',()=>AGIMG],
+    ['maps',()=>MAPS],['weapons',()=>WEAPONS],['skinrank',()=>SKINRANK],
+    ['minimaps',()=>MINIMAPS],['hero_images',()=>HERO_IMAGES],['hero',()=>HERO],
+    ['poster_imgs',()=>POSTER_IMGS],['poster_hrefs',()=>POSTER_HREFS],
+    ['utils',()=>UTILS],['eco',()=>ECO],['articles',()=>ARTICLES],['bloggers',()=>BLOGGERS]];
   const doLoad=async ()=>{
     try{
-      const url=(CONFIG.SUB_API||'')+'/public/content';
-      const r=await fetch(url,{cache:'no-cache',headers:{Accept:'application/json'}});
-      if(!r.ok) throw new Error('HTTP '+r.status);
+      const r=await fetch((CONFIG.SUB_API||'')+'/public/content',{cache:'no-cache'});
+      if(!r.ok) return;
       const j=await r.json();
       if(!j||!j.ok||!j.items) return;
-      const items=j.items;
-      // SKINRANK 特殊：后端 key 小写 skinrank
-      if(items.skinrank) { try{SKINRANK=items.skinrank;}catch(e){} }
-      if(items.agents)    { try{deepMerge(AGENTS,items.agents);}catch(e){} }
-      if(items.maps)      { try{deepMerge(MAPS,items.maps);}catch(e){} }
-      if(items.weapons)   { try{deepMerge(WEAPONS,items.weapons);}catch(e){} }
-      if(items.bloggers)  { try{BLOGGERS=items.bloggers;}catch(e){} }
-      if(items.minimaps)  { try{MINIMAPS=items.minimaps;}catch(e){} }
-      if(items.ag30)      { try{deepMerge(AG30,items.ag30);}catch(e){} }
-      if(items.agimg)     { try{AGIMG=items.agimg;}catch(e){} }
-      if(items.hero_images){ try{HERO_IMAGES=items.hero_images;}catch(e){} }
-      if(items.poster_imgs){ try{POSTER_IMGS=items.poster_imgs;}catch(e){} }
-      if(items.poster_hrefs){ try{POSTER_HREFS=items.poster_hrefs;}catch(e){} }
-      if(items.hero)      { try{HERO=items.hero;}catch(e){} }
-      if(items.utils)     { try{deepMerge(UTILS,items.utils);}catch(e){} }
-      if(items.eco)       { try{deepMerge(ECO,items.eco);}catch(e){} }
-      if(items.articles)  { try{deepMerge(ARTICLES,items.articles);}catch(e){} }
-      // 广播给 SubAPI，让它自己也合并进公开缓存
-      if(typeof SubAPI !== 'undefined' && SubAPI.loadPublic) {
-        try{ SubAPI.loadPublic(true); }catch(e){}
+      const items=j.items; let changed=0;
+      for(const p of PAIRS){
+        if(!items[p[0]]) continue;
+        try{ if(replaceContent(p[1](),items[p[0]])) changed++; }catch(e){}
       }
+      if(!changed) return;
+      if(typeof SubAPI!=='undefined'&&SubAPI.loadPublic){ try{ await SubAPI.loadPublic(true); }catch(e){} }
+      // 重渲染当前视图；表单页（投稿/入驻）跳过，免得清掉用户正在填的内容
+      try{
+        if(cur!=='submit'&&cur!=='apply'&&typeof VIEWS!=='undefined'&&VIEWS[cur]){
+          const v=$('.view.on');
+          if(v) softRefresh(v,VIEWS[cur](ARG));
+        }
+      }catch(e){}
       window.dispatchEvent(new Event('wys:public'));
     }catch(e){
       // 失败就用内嵌兜底，不阻塞页面
