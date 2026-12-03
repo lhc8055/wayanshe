@@ -126,7 +126,19 @@
     ['maps',()=>MAPS],['weapons',()=>WEAPONS],['skinrank',()=>SKINRANK],
     ['minimaps',()=>MINIMAPS],['hero_images',()=>HERO_IMAGES],['hero',()=>HERO],
     ['poster_imgs',()=>POSTER_IMGS],['poster_hrefs',()=>POSTER_HREFS],
-    ['utils',()=>UTILS],['eco',()=>ECO],['articles',()=>ARTICLES],['bloggers',()=>BLOGGERS]];
+    ['utils',()=>UTILS],['eco',()=>ECO],['articles',()=>ARTICLES]];
+  // 博主列表不走这里：官方博主 + 审核通过的入驻博主由 SubAPI.loadPublic 负责合并，
+  // 整体覆盖会把官方博主冲掉。
+  // 转场期间绝不能重建视图 DOM：runNav/runExpand 正在对这些元素做动画，
+  // 中途替换会让 wipe 遮罩卡在半路，表现为整页发黑、图片像没加载。
+  const refreshView=(n,arg,tries)=>{
+    if(tries>25) return;
+    if(n!==cur||(arg||'')!==(ARG||'')) return;
+    if(typeof busy!=='undefined'&&busy){ setTimeout(()=>refreshView(n,arg,tries+1),200); return; }
+    const wp=document.getElementById('wipe');
+    if(wp&&getComputedStyle(wp).visibility==='visible'){ setTimeout(()=>refreshView(n,arg,tries+1),200); return; }
+    try{ const v=$('.view.on'); if(v) softRefresh(v,VIEWS[n](arg)); }catch(e){}
+  };
   const doLoad=async ()=>{
     try{
       const r=await fetch((CONFIG.SUB_API||'')+'/public/content',{cache:'no-cache'});
@@ -135,18 +147,20 @@
       if(!j||!j.ok||!j.items) return;
       const items=j.items; let changed=0;
       for(const p of PAIRS){
-        if(!items[p[0]]) continue;
-        try{ if(replaceContent(p[1](),items[p[0]])) changed++; }catch(e){}
+        const src=items[p[0]];
+        if(!src) continue;
+        try{
+          const tgt=p[1]();
+          // 内容没变就跳过：绝大多数访问后端数据与内嵌一致，
+          // 没必要重建 DOM，也就不会打扰转场和首屏。
+          if(JSON.stringify(tgt)===JSON.stringify(src)) continue;
+          if(replaceContent(tgt,src)) changed++;
+        }catch(e){}
       }
       if(!changed) return;
       if(typeof SubAPI!=='undefined'&&SubAPI.loadPublic){ try{ await SubAPI.loadPublic(true); }catch(e){} }
-      // 重渲染当前视图；表单页（投稿/入驻）跳过，免得清掉用户正在填的内容
-      try{
-        if(cur!=='submit'&&cur!=='apply'&&typeof VIEWS!=='undefined'&&VIEWS[cur]){
-          const v=$('.view.on');
-          if(v) softRefresh(v,VIEWS[cur](ARG));
-        }
-      }catch(e){}
+      // 表单页（投稿/入驻）跳过，免得清掉用户正在填的内容
+      if(cur!=='submit'&&cur!=='apply'&&typeof VIEWS!=='undefined'&&VIEWS[cur]) refreshView(cur,ARG,0);
       window.dispatchEvent(new Event('wys:public'));
     }catch(e){
       // 失败就用内嵌兜底，不阻塞页面

@@ -82,19 +82,8 @@ async function route(req, env, url, path) {
       if (want.length && !want.includes(r.key)) continue;
       try { out.items[r.key] = JSON.parse(r.data); } catch (e) { /* ignore broken */ }
     }
-    // 顺便带一下已审核的投稿博主（优先展示用户入驻的，static_content.bloggers 作为兜底）
-    const { results: apps } = await env.DB.prepare(
-      `SELECT id, name, dy, home, bio, tags, files, created_at FROM apps WHERE status='ok' ORDER BY created_at DESC`
-    ).all();
-    const bloggers = (apps || []).map(r => {
-      const files = safeParse(r.files, []).map(f => fixFile(env, f));
-      const av = files[0], bg = files[1];
-      return {
-        id: r.id, name: r.name, dy: r.dy, home: r.home, bio: r.bio || '',
-        tags: safeParse(r.tags, []), avatar: av ? av.url : '', bg: bg ? bg.url : '', at: r.created_at
-      };
-    });
-    if (bloggers.length) out.items.bloggers = bloggers;
+    // 注意：这里不返回 bloggers。博主列表由 /public/bloggers 单独提供，
+    // 前端的合并逻辑是「官方博主 + 审核通过的入驻博主」，混进 content 会被整体覆盖。
     return json(out);
   }
 
