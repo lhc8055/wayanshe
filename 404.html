@@ -101,7 +101,7 @@
 /* ---------------- 静态内容预取 ----------------
    启动时异步拉后端 /public/content 覆盖常量，失败就用页面内嵌的静态数组兜底。
    这样改数据不用再改 HTML / 重新部署站点，只要后台调一下接口。 */
-(function(){
+;(function(){
   const KEYS=['AGENTS','MAPS','WEAPONS','SKINRANK','BLOGGERS','MINIMAPS','AG30','AGIMG','HERO_IMAGES','POSTER_IMGS','POSTER_HREFS','HERO','UTILS','ECO','ARTICLES'];
   function deepMerge(tgt,src){
     if(src==null||src===undefined) return;
