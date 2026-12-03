@@ -213,7 +213,7 @@
 
 
 <script>
-/* 短信宝图形码 + 发码/校验对接（自动注入） */
+/* 短信宝通道（v3：拦截 /auth/phone/code 与 /auth/phone/bind） */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
@@ -235,17 +235,16 @@
         if (ip) { ip.value = ''; ip.name = 'capx'; ip.id = 'sbCap'; }
       }).catch(function () {});
   }
-  // 点击图片刷新（拦截他们本地 canvas 版本）
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('[data-cap]');
     if (el) { e.preventDefault(); e.stopPropagation(); loadCap(); }
   }, true);
-  // 发送前记录用户填的图形码
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('button,a,span,[role=button]');
     var t = ((el && el.textContent) || '').replace(/\s+/g, '');
     if (/^(获取验证码|重新获取)/.test(t)) {
       var ip = input(); if (ip) capText = ip.value.trim();
+      if (!capId) loadCap();
     }
   }, true);
   function fix() {
@@ -256,36 +255,49 @@
   }
   new MutationObserver(fix).observe(document.documentElement, { childList: true, subtree: true });
   setInterval(fix, 1000);
-  setTimeout(fix, 300);
+
+  function jsonRes(obj, status) {
+    return new Response(JSON.stringify(obj), {
+      status: status || 200, headers: { 'Content-Type': 'application/json' }
+    });
+  }
 
   window.fetch = function (u, o) {
     var s = typeof u === 'string' ? u : (u && u.url) || '';
-    var m = s.match(/\/api\/send\/(\d{11})/);
-    if (m) {
-      var phone = m[1];
-      return of(API + '/api/smsbao/send?mobile=' + phone +
+    var method = (o && o.method) || 'GET';
+
+    // 1) 真实发码：POST /auth/phone/code  {phone}
+    if (/\/auth\/phone\/code$/.test(s) && method.toUpperCase() === 'POST') {
+      var phone = '';
+      try { phone = (JSON.parse((o && o.body) || '{}').phone || '').trim(); } catch (e) {}
+      return of(API + '/api/smsbao/send?mobile=' + encodeURIComponent(phone) +
         '&captcha=' + encodeURIComponent(capText) +
         '&captchaId=' + encodeURIComponent(capId || ''), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          if (!d.ok) loadCap();
-          return new Response(JSON.stringify({ ok: !!d.ok, msg: d.msg, retryAfter: d.cooldown }), {
-            status: 200, headers: { 'Content-Type': 'application/json' }
-          });
+          if (!d.ok) { loadCap(); return jsonRes({ message: d.msg || '发送失败' }, 400); }
+          capText = '';
+          return jsonRes({ ok: true });
         });
     }
-    if (s.indexOf('/api/verify?') > -1) {
-      var url = new URL(s, location.href);
-      return of(API + '/api/smsbao/verify?phone=' + encodeURIComponent(url.searchParams.get('phone')) +
-        '&code=' + encodeURIComponent(url.searchParams.get('code')) +
+
+    // 2) 绑定：先本地用短信宝验一次，通过了再交给原后端
+    if (/\/auth\/phone\/bind$/.test(s) && method.toUpperCase() === 'POST') {
+      var body = {};
+      try { body = JSON.parse((o && o.body) || '{}'); } catch (e) {}
+      return of(API + '/api/smsbao/verify?phone=' + encodeURIComponent(body.phone || '') +
+        '&code=' + encodeURIComponent(body.code || '') +
         '&captchaId=' + encodeURIComponent(capId || ''), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (d) {
-          return new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          if (!d.ok) return jsonRes({ message: d.msg || '验证码错误' }, 400);
+          return of(u, o);   // 短信宝验过了，再走原后端绑定
         });
     }
+
     return of(u, o);
   };
+  window.__sbV = 'v3';
 })();
 
 </script>
