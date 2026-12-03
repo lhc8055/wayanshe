@@ -1,4 +1,5 @@
 import { MAP_CN, AGENT_CN, MAP_IDS, AGENT_IDS } from './data.js';
+import { SEED } from './seed.js';
 
 const LIMITS = {
   img: 9,
@@ -71,6 +72,32 @@ async function route(req, env, url, path) {
     return json({ ok: true, items });
   }
 
+  // ---------- 静态内容（数据库驱动，前端启动时拉取一次） ----------
+  if (path === '/public/content' && m === 'GET') {
+    // 支持 ?keys=agents,maps,weapons 按需拉；不传就拉全部
+    const want = (url.searchParams.get('keys') || '').split(',').map(s => s.trim()).filter(Boolean);
+    const { results } = await env.DB.prepare(`SELECT key, data, updated_at FROM static_content`).all();
+    const out = { ok: true, ts: Date.now(), items: {} };
+    for (const r of (results || [])) {
+      if (want.length && !want.includes(r.key)) continue;
+      try { out.items[r.key] = JSON.parse(r.data); } catch (e) { /* ignore broken */ }
+    }
+    // 顺便带一下已审核的投稿博主（优先展示用户入驻的，static_content.bloggers 作为兜底）
+    const { results: apps } = await env.DB.prepare(
+      `SELECT id, name, dy, home, bio, tags, files, created_at FROM apps WHERE status='ok' ORDER BY created_at DESC`
+    ).all();
+    const bloggers = (apps || []).map(r => {
+      const files = safeParse(r.files, []).map(f => fixFile(env, f));
+      const av = files[0], bg = files[1];
+      return {
+        id: r.id, name: r.name, dy: r.dy, home: r.home, bio: r.bio || '',
+        tags: safeParse(r.tags, []), avatar: av ? av.url : '', bg: bg ? bg.url : '', at: r.created_at
+      };
+    });
+    if (bloggers.length) out.items.bloggers = bloggers;
+    return json(out);
+  }
+
   // ---------- 管理端 ----------
   if (path.startsWith('/admin/')) {
     if (!safeEqual(req.headers.get('X-Admin-Token'), env.ADMIN_TOKEN)) return json({ ok: false, msg: '无权限' }, 401);
@@ -141,6 +168,58 @@ async function route(req, env, url, path) {
       }
       await env.DB.prepare(`DELETE FROM ${table} WHERE id=?`).bind(id).run();
       return json({ ok: true });
+    }
+
+    // 静态内容管理：查看/覆盖（方便后台直接推送新数据，不用再动 HTML）
+    if (path === '/admin/content' && m === 'GET') {
+      const key = url.searchParams.get('key');
+      if (key) {
+        const { results } = await env.DB.prepare(`SELECT key, data, updated_at FROM static_content WHERE key=?`).bind(key).all();
+        const r = results && results[0];
+        if (!r) return json({ ok: false, msg: '不存在' }, 404);
+        try { return json({ ok: true, key: r.key, data: JSON.parse(r.data), updated_at: r.updated_at }); }
+        catch (e) { return json({ ok: true, key: r.key, raw: r.data, updated_at: r.updated_at }); }
+      }
+      const { results } = await env.DB.prepare(`SELECT key, length(data) AS size, updated_at FROM static_content ORDER BY key`).all();
+      return json({ ok: true, items: results || [] });
+    }
+    if (path === '/admin/content' && m === 'POST') {
+      const b = await readJson(req);
+      if (!b.key || typeof b.key !== 'string') return json({ ok: false, msg: '缺少 key' }, 400);
+      let dataStr;
+      if (typeof b.data === 'string') {
+        // 允许直接传字符串，也允许传对象
+        dataStr = b.data;
+        try { JSON.parse(dataStr); } catch (e) { return json({ ok: false, msg: 'data 不是合法 JSON' }, 400); }
+      } else {
+        dataStr = JSON.stringify(b.data);
+      }
+      const now = Date.now();
+      await env.DB.prepare(
+        `INSERT INTO static_content (key, data, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`
+      ).bind(b.key, dataStr, now).run();
+      return json({ ok: true, key: b.key, updated_at: now });
+    }
+    if (path === '/admin/content' && m === 'DELETE') {
+      const key = url.searchParams.get('key');
+      if (!key) return json({ ok: false, msg: '缺少 key' }, 400);
+      await env.DB.prepare(`DELETE FROM static_content WHERE key=?`).bind(key).run();
+      return json({ ok: true });
+    }
+    if (path === '/admin/content/seed' && m === 'POST') {
+      // 用 POST body 的 keys 数组决定要重写哪些；没传就全写
+      const b = await readJson(req);
+      const keys = Array.isArray(b.keys) && b.keys.length ? b.keys : Object.keys(SEED);
+      const now = Date.now();
+      let count = 0;
+      for (const k of keys) {
+        if (!(k in SEED)) continue;
+        await env.DB.prepare(
+          `INSERT INTO static_content (key, data, updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`
+        ).bind(k, JSON.stringify(SEED[k]), now).run();
+        count++;
+      }
+      return json({ ok: true, count, keys });
     }
     return json({ ok: false, msg: 'not found' }, 404);
   }

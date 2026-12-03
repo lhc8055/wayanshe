@@ -57,3 +57,11 @@ CREATE TABLE IF NOT EXISTS uploads (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_uploads_uid ON uploads(uid, created_at DESC);
+
+-- 静态内容：站点初始化数据（特工/地图/武器/皮肤排名/博主/海报等），支持后台热更新，不用每次改 HTML 就重新部署
+CREATE TABLE IF NOT EXISTS static_content (
+  key TEXT PRIMARY KEY,        -- 唯一键：agents / maps / weapons / skinrank / bloggers / minimaps / hero_images / poster_imgs / poster_hrefs / hero / utils / eco / articles / ag30 / agimg
+  data TEXT NOT NULL,          -- JSON 字符串
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_static_content ON static_content(key);
