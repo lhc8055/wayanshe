@@ -213,7 +213,7 @@
 
 
 <script>
-/* 短信宝通道（v3：拦截 /auth/phone/code 与 /auth/phone/bind） */
+/* 短信宝通道 v4：修图形码重复刷新 */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
@@ -223,21 +223,28 @@
   function input() {
     return document.querySelector('.capi input') || document.querySelector('input[name=cap]') || document.querySelector('#sbCap');
   }
-  function loadCap() {
-    return of(API + '/api/smsbao/captcha', { cache: 'no-store' })
+  var loading = false;
+  function loadCap(force) {
+    if (loading) return;
+    var cur = document.querySelector('.capi img');
+    if (!force && cur && cur.dataset.sb === '1') return;   // 已经是我们的图，别重复拉
+    loading = true;
+    of(API + '/api/smsbao/captcha', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d.ok) return;
         capId = d.captchaId;
         var im = document.querySelector('.capi img');
-        if (im) { im.src = d.img; im.dataset.sb = '1'; }
-        var ip = input();
-        if (ip) { ip.value = ''; ip.name = 'capx'; ip.id = 'sbCap'; }
-      }).catch(function () {});
+        if (im) { im.dataset.sb = '1'; im.src = d.img; }   // 先打标记再换图，避免重复触发
+        if (force) {
+          var ip = input();
+          if (ip) ip.value = '';
+        }
+      }).catch(function () {}).finally(function () { loading = false; });
   }
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('[data-cap]');
-    if (el) { e.preventDefault(); e.stopPropagation(); loadCap(); }
+    if (el) { e.preventDefault(); e.stopPropagation(); loadCap(true); }
   }, true);
   document.addEventListener('click', function (e) {
     var el = e.target && e.target.closest && e.target.closest('button,a,span,[role=button]');
@@ -251,7 +258,7 @@
     var ip = input();
     if (ip && ip.name === 'cap') { ip.name = 'capx'; ip.id = 'sbCap'; }
     var im = document.querySelector('.capi img');
-    if (im && im.dataset.sb !== '1') loadCap();
+    if (im && im.dataset.sb !== '1') loadCap(false);
   }
   new MutationObserver(fix).observe(document.documentElement, { childList: true, subtree: true });
   setInterval(fix, 1000);
@@ -297,7 +304,7 @@
 
     return of(u, o);
   };
-  window.__sbV = 'v3';
+  window.__sbV = 'v4';
 })();
 
 </script>
