@@ -122,6 +122,28 @@
     }
     return false;
   }
+  // 语义级相等（不看键顺序）：JSON.stringify 对键顺序敏感，
+  // 后端 JSON 与运行时对象即使内容一样也可能串不同，导致每次都重建 DOM。
+  function deepEq(a,b){
+    if(a===b) return true;
+    const ta=ty(a),tb=ty(b);
+    if(ta!==tb) return false;
+    if(ta==='array'){
+      if(a.length!==b.length) return false;
+      for(let i=0;i<a.length;i++) if(!deepEq(a[i],b[i])) return false;
+      return true;
+    }
+    if(ta==='object'){
+      const ka=Object.keys(a),kb=Object.keys(b);
+      if(ka.length!==kb.length) return false;
+      for(const k of ka){
+        if(!Object.prototype.hasOwnProperty.call(b,k)) return false;
+        if(!deepEq(a[k],b[k])) return false;
+      }
+      return true;
+    }
+    return false;
+  }
   const PAIRS=[['agents',()=>AGENTS],['ag30',()=>AG30],['agimg',()=>AGIMG],
     ['maps',()=>MAPS],['weapons',()=>WEAPONS],['skinrank',()=>SKINRANK],
     ['minimaps',()=>MINIMAPS],['hero_images',()=>HERO_IMAGES],['hero',()=>HERO],
@@ -153,10 +175,11 @@
           const tgt=p[1]();
           // 内容没变就跳过：绝大多数访问后端数据与内嵌一致，
           // 没必要重建 DOM，也就不会打扰转场和首屏。
-          if(JSON.stringify(tgt)===JSON.stringify(src)) continue;
+          if(deepEq(tgt,src)) continue;
           if(replaceContent(tgt,src)) changed++;
         }catch(e){}
       }
+      if(changed) console.debug('[wys] static content applied:',changed);
       if(!changed) return;
       if(typeof SubAPI!=='undefined'&&SubAPI.loadPublic){ try{ await SubAPI.loadPublic(true); }catch(e){} }
       // 表单页（投稿/入驻）跳过，免得清掉用户正在填的内容
@@ -166,6 +189,21 @@
       // 失败就用内嵌兜底，不阻塞页面
     }
   };
+  // 兜底：任何情况下首屏内容都不能停在透明状态。
+  // 正常时这些元素早被 reveal() 标记过，重复加 in 无副作用；
+  // 一旦转场被打断、reveal 没跑到，这里保证视口内内容照样显示。
+  window.addEventListener('wys:view',()=>{
+    const v=$('.view.on');
+    if(!v) return;
+    setTimeout(()=>{
+      if(!v.classList.contains('on')) return;
+      const H=window.innerHeight||800;
+      $$('.rv,.spl,.kick,.sub',v).forEach(e=>{
+        const r=e.getBoundingClientRect();
+        if(r.top<H&&r.bottom>0) e.classList.add('in');
+      });
+    },900);
+  });
   // 等 DOM ready 再拉，避免首次渲染卡顿
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>setTimeout(doLoad,120));
   else setTimeout(doLoad,120);
