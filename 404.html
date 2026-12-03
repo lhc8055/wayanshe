@@ -203,6 +203,17 @@
         if(r.top<H&&r.bottom>0) e.classList.add('in');
       });
     },900);
+    // 遮罩兜底：转场若因任何原因没走完（低端机/内核差异），
+    // #wipe 会一直盖在屏幕上，表现就是「整页黑、图片像没加载」。
+    // 正常转场 1 秒内结束，1.6 秒还亮着就强制收尾。
+    setTimeout(()=>{
+      const wp=document.getElementById('wipe');
+      if(!wp||getComputedStyle(wp).visibility!=='visible') return;
+      try{ wp.getAnimations().forEach(a=>a.cancel()); }catch(e){}
+      wp.style.visibility='hidden';
+      document.documentElement.classList.remove('navving');
+      try{ if(typeof after==='function') after(); }catch(e){}
+    },1600);
   });
   // 等 DOM ready 再拉，避免首次渲染卡顿
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>setTimeout(doLoad,120));
