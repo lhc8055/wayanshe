@@ -230,7 +230,7 @@
         if (!d.ok) return;
         capId = d.captchaId;
         var im = document.querySelector('.capi img');
-        if (im) im.src = d.img;
+        if (im) { im.src = d.img; im.dataset.sb = '1'; }
         var ip = input();
         if (ip) { ip.value = ''; ip.name = 'capx'; ip.id = 'sbCap'; }
       }).catch(function () {});
@@ -251,10 +251,12 @@
   function fix() {
     var ip = input();
     if (ip && ip.name === 'cap') { ip.name = 'capx'; ip.id = 'sbCap'; }
-    if (!capId && document.querySelector('.capi img')) loadCap();
+    var im = document.querySelector('.capi img');
+    if (im && im.dataset.sb !== '1') loadCap();
   }
   new MutationObserver(fix).observe(document.documentElement, { childList: true, subtree: true });
-  setTimeout(fix, 1500);
+  setInterval(fix, 1000);
+  setTimeout(fix, 300);
 
   window.fetch = function (u, o) {
     var s = typeof u === 'string' ? u : (u && u.url) || '';
