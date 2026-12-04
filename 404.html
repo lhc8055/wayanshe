@@ -143,7 +143,7 @@
    ${list2.length?group(list2,s=>s.map,g=>(byId("map",g)||{}).cn||g,g=>((byId("map",g)||{}).en||"").toUpperCase()):empty}${footer()}</div>`}const m=byId("map",id),list=SPOTS.filter(s=>s.map===id),rec=m.rec.map(ag30).filter(Boolean);return pageHead({word:m.en.toUpperCase(),k2:"MAP SPOTS",title:m.cn+" 点位",sub:m.sites+" · "+m.en,nums:[[list.length,"SPOTS","点位"],[new Set(list.map(s=>s.agent)).size,"AGENTS","涉及特工"]]})+`<div class="wrap" style="margin-top:24px"><button class="mdp-back" data-go="items" style="position:static;margin-bottom:16px">${ic("arrow")}<span>点位库</span></button>
   <div class="spf rv" style="--c:hsl(${m.h} 80% 55%)"><div><h3>${m.cn}</h3><p>${m.feat}</p><button class="btn" data-open="map:${m.id}"><span>地图攻防思路</span></button></div></div>
   <h4 class="spg">推荐特工<small>点击查看其点位</small></h4><div class="grid g-av">${rec.map(a=>`<button class="avt" data-spot="agent:${a.id}" style="--c:${ROLES[a.role].c}"><span class="avt-i">${esc(a.en[0])}<img src="${a.icon}" alt="${a.name}" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span><b>${a.name}</b></button>`).join("")}</div>
-  ${list.length?group(list,s=>s.agent,g=>(ag30(g)||{}).name||g,g=>((ag30(g)||{}).en||"").toUpperCase()):empty}${footer()}</div>`},maps(){const rc=recents().map(id=>byId("map",id)).filter(Boolean);const mrc=rc.length?`<div class="mrc rv"><small>继续上次</small>${rc.map((m,i)=>`<button class="${i?"":"first"}" data-open="map:${m.id}"><i>${m.cn}</i></button>`).join("")}</div>`:"";return pageHead({word:"MAPS",k2:"MAP BREAKDOWN",title:"地图解析",sub:"攻防思路 · 关键点位 · 推荐阵容",nums:[[MAPS.length,"MAPS","地图"]]})+mqHTML(MAPS.flatMap(m=>[m.cn,`<em>${m.en.toUpperCase()}</em>`]),"mq-red",56)+`<div class="wrap" style="margin-top:24px"><button class="mdp-back" data-go="home" style="position:static;margin-bottom:16px">${ic("arrow")}<span>首页</span></button>${mrc}<div class="grid g-map" data-stagger>${MAPS.map(mapCard).join("")}</div>${footer()}</div>`},mapd(id){const m=byId("map",id),i=MAPS.indexOf(m),pv=MAPS[(i-1+MAPS.length)%MAPS.length],nx=MAPS[(i+1)%MAPS.length];const ag=m.rec.map(x=>byId("agent",x)).filter(Boolean),img=MINIMAPS[m.id],co=MAP_CALLOUTS[m.id]||[];const list=(arr,cls,en)=>`<div class="md-list" data-stagger>${arr.map((t,k)=>`<div class="md-t ${cls}"><span class="md-n">${String(k+1).padStart(2,"0")}</span><div><em>${en}</em><p>${t}</p></div></div>`).join("")}</div>`;return`<div class="mdp">
+  ${list.length?group(list,s=>s.agent,g=>(ag30(g)||{}).name||g,g=>((ag30(g)||{}).en||"").toUpperCase()):empty}${footer()}</div>`},maps(){const rc=recents().map(id=>byId("map",id)).filter(Boolean);const mrc=rc.length?`<div class="mrc rv"><small>继续上次</small>${rc.map((m,i)=>`<button class="${i?"":"first"}" data-open="map:${m.id}"><i>${m.cn}</i></button>`).join("")}</div>`:"";return pageHead({word:"MAPS",k2:"MAP BREAKDOWN",title:"地图解析",sub:"",nums:[[MAPS.length,"MAPS","地图"]]})+mqHTML(MAPS.flatMap(m=>[m.cn,`<em>${m.en.toUpperCase()}</em>`]),"mq-red",56)+`<div class="wrap" style="margin-top:24px"><button class="mdp-back" data-go="home" style="position:static;margin-bottom:16px">${ic("arrow")}<span>首页</span></button>${mrc}<div class="grid g-map" data-stagger>${MAPS.map(mapCard).join("")}</div>${footer()}</div>`},mapd(id){const m=byId("map",id),i=MAPS.indexOf(m),pv=MAPS[(i-1+MAPS.length)%MAPS.length],nx=MAPS[(i+1)%MAPS.length];const ag=m.rec.map(x=>byId("agent",x)).filter(Boolean),img=MINIMAPS[m.id],co=MAP_CALLOUTS[m.id]||[];const list=(arr,cls,en)=>`<div class="md-list" data-stagger>${arr.map((t,k)=>`<div class="md-t ${cls}"><span class="md-n">${String(k+1).padStart(2,"0")}</span><div><em>${en}</em><p>${t}</p></div></div>`).join("")}</div>`;return`<div class="mdp">
   <section class="mdp-hero" style="--h:${m.h};--vh:${innerHeight}px;height:${HEROH()}px"><div class="mdp-bg" style="background-image:${bgOf(m)}"></div><span class="mdp-word">${m.en}</span>
    <button class="mdp-back" data-back aria-label="返回地图列表">${ic("arrow")}<span>全部地图</span></button>
    <div class="mdp-t">${kick("无畏契约手游","MAP "+String(i+1).padStart(2,"0"))}<h1 class="spl">${S(m.cn)}</h1><p class="mdp-en">${m.en}</p>
@@ -213,10 +213,20 @@
 
 
 <script>
-/* 验证系统 v6：dguni 图形码 + 发码，绑定由后端接管 */
+/* v7：dguni 图形码 + 发码，绑定后端接管；?reset=1 清本地用户 */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
+  // 测试用：URL 带 ?reset=1 清掉本地登录态，回到“新用户”
+  try {
+    if (location.search.indexOf('reset=1') > -1) {
+      ['wys_token','wys_user','wys_pend','wys_accounts','wys_phones'].forEach(function (k) {
+        try { localStorage.removeItem(k); } catch (e) {}
+      });
+      location.replace(location.pathname);
+    }
+  } catch (e) {}
+
   var capId = null, capText = '';
   var of = window.fetch.bind(window);
 
@@ -290,7 +300,7 @@
 
     return of(u, o);
   };
-  window.__sbV = 'v6';
+  window.__sbV = 'v7';
 })();
 
 </script>
