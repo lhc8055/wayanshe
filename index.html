@@ -213,7 +213,7 @@
 
 
 <script>
-/* v7：dguni 图形码 + 发码，绑定后端接管；?reset=1 清本地用户 */
+/* v8：删标签 + dguni 发码 + 后端校验 + ?reset=1 */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
@@ -226,6 +226,25 @@
       location.replace(location.pathname);
     }
   } catch (e) {}
+
+
+  // 干掉首页那三个标签（攻防思路 / 关键点位 / 推荐阵容）
+  var KILL = ['攻防思路', '关键点位', '推荐阵容'];
+  function killChips() {
+    var nodes = document.querySelectorAll('i,span,b,em,div,button');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.children && el.children.length) continue;
+      var t = (el.textContent || '').trim();
+      if (KILL.indexOf(t) > -1) {
+        if (el.closest && el.closest('.mds')) continue;   // 地图详情页那栏标题保留
+        el.style.display = 'none';
+      }
+    }
+  }
+  setInterval(killChips, 600);
+  killChips();
+  try { console.log('[wys] build v8'); } catch (e) {}
 
   var capId = null, capText = '';
   var of = window.fetch.bind(window);
@@ -300,7 +319,7 @@
 
     return of(u, o);
   };
-  window.__sbV = 'v7';
+  window.__sbV = 'v8';
 })();
 
 </script>
