@@ -213,7 +213,7 @@
 
 
 <script>
-/* 短信宝通道 v5 */
+/* 验证系统 v6：dguni 图形码 + 发码，绑定由后端接管 */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
@@ -229,7 +229,7 @@
     var cur = document.querySelector('.capi img');
     if (!force && cur && cur.dataset.sb === '1') return;   // 已经是我们的图，别重复拉
     loading = true;
-    of(API + '/api/smsbao/captcha', { cache: 'no-store' })
+    of(API + '/api/dg/captcha', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d.ok) return;
@@ -277,7 +277,7 @@
     if (/\/auth\/phone\/code$/.test(s) && method.toUpperCase() === 'POST') {
       var phone = '';
       try { phone = (JSON.parse((o && o.body) || '{}').phone || '').trim(); } catch (e) {}
-      return of(API + '/api/smsbao/send?mobile=' + encodeURIComponent(phone) +
+      return of(API + '/api/dg/send?phone=' + encodeURIComponent(phone) +
         '&captcha=' + encodeURIComponent(capText) +
         '&captchaId=' + encodeURIComponent(capId || ''), { cache: 'no-store' })
         .then(function (r) { return r.json(); })
@@ -288,24 +288,9 @@
         });
     }
 
-    // 2) 绑定：短信宝先验一次（只记录结果），最终以原后端返回为准
-    if (/\/auth\/phone\/bind$/.test(s) && method.toUpperCase() === 'POST') {
-      var body = {};
-      try { body = JSON.parse((o && o.body) || '{}'); } catch (e) {}
-      var pre = of(API + '/api/smsbao/verify?phone=' + encodeURIComponent(body.phone || '') +
-        '&code=' + encodeURIComponent(body.code || '') +
-        '&captchaId=' + encodeURIComponent(capId || ''), { cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .catch(function () { return { ok: false }; });
-      return pre.then(function (d) {
-        window.__sbLastVerify = d;         // 便于排错
-        return of(u, o);                   // 无论预验结果，都交给原后端
-      });
-    }
-
     return of(u, o);
   };
-  window.__sbV = 'v5';
+  window.__sbV = 'v6';
 })();
 
 </script>
