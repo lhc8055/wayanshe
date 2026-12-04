@@ -213,7 +213,7 @@
 
 
 <script>
-/* v8：删标签 + dguni 发码 + 后端校验 + ?reset=1 */
+/* v8b */
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
@@ -244,6 +244,7 @@
   }
   setInterval(killChips, 600);
   killChips();
+  try { of(API + '/api/ping?src=v8', { cache: 'no-store' }).catch(function(){}); } catch (e) {}
   try { console.log('[wys] build v8'); } catch (e) {}
 
   var capId = null, capText = '';
