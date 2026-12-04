@@ -217,6 +217,7 @@
 (function () {
   if (window.__sbCap) return; window.__sbCap = 1;
   var API = 'https://api.wayanshe.xyz';
+  var AUTH = 'https://wys-auth.pages.dev';
   // 测试用：URL 带 ?reset=1 清掉本地登录态，回到“新用户”
   try {
     if (location.search.indexOf('reset=1') > -1) {
@@ -303,35 +304,32 @@
     var s = typeof u === 'string' ? u : (u && u.url) || '';
     var method = (o && o.method) || 'GET';
 
-    // 1) 真实发码：POST /auth/phone/code  {phone}
+    // 1) 真实发码：POST /auth/phone/code → 服务端统一调度（多通道/冷却/重试）
     if (/\/auth\/phone\/code$/.test(s) && method.toUpperCase() === 'POST') {
       var phone = '';
       try { phone = (JSON.parse((o && o.body) || '{}').phone || '').trim(); } catch (e) {}
       var ctl = ('AbortController' in window) ? new AbortController() : null;
-      var tm = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} }, 12000);
-      var url = API + '/api/dg/send?phone=' + encodeURIComponent(phone) +
-        '&captcha=' + encodeURIComponent(capText) +
-        '&captchaId=' + encodeURIComponent(capId || '');
-      function done(d) {
-        clearTimeout(tm);
-        if (d && d.ok) { capText = ''; return jsonRes({ ok: true }); }
-        loadCap();
-        return jsonRes({ message: (d && (d.msg || d.message)) || '发送失败，请稍后重试' }, 400);
-      }
-      function fallback() {
-        clearTimeout(tm);
-        return of(API + '/api/send/' + encodeURIComponent(phone), { cache: 'no-store' })
-          .then(function (r) { return r.json(); })
-          .then(function (d) {
-            if (d && (d.ok || d.status === 0 || d.status === 1 || d.code === 0)) return jsonRes({ ok: true });
-            return jsonRes({ message: (d && (d.msg || d.message)) || '发送失败，请稍后重试' }, 502);
-          })
-          .catch(function () { return jsonRes({ message: '发送失败，请检查网络后重试' }, 504); });
-      }
-      return of(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
-        .then(function (r) { return r.json(); })
-        .then(done)
-        .catch(fallback);
+      var tm = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} }, 16000);
+      return of(AUTH + '/auth/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: phone, captcha: capText, captchaId: capId || '' }),
+        cache: 'no-store',
+        signal: ctl ? ctl.signal : undefined
+      })
+        .then(function (r) {
+          return r.json().then(function (d) { return { ok: r.ok, status: r.status, d: d || {} }; });
+        })
+        .then(function (x) {
+          clearTimeout(tm);
+          if (x.ok && x.d.ok) { capText = ''; return jsonRes(x.d, 200); }
+          if (/图形验证码/.test(x.d.message || '')) loadCap();
+          return jsonRes({ message: x.d.message || '发送失败，请稍后重试', retryAfter: x.d.retryAfter }, x.status || 400);
+        })
+        .catch(function () {
+          clearTimeout(tm);
+          return jsonRes({ message: '发送超时，请检查网络后重试' }, 504);
+        });
     }
 
     return of(u, o);
