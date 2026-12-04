@@ -307,15 +307,31 @@
     if (/\/auth\/phone\/code$/.test(s) && method.toUpperCase() === 'POST') {
       var phone = '';
       try { phone = (JSON.parse((o && o.body) || '{}').phone || '').trim(); } catch (e) {}
-      return of(API + '/api/dg/send?phone=' + encodeURIComponent(phone) +
+      var ctl = ('AbortController' in window) ? new AbortController() : null;
+      var tm = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} }, 12000);
+      var url = API + '/api/dg/send?phone=' + encodeURIComponent(phone) +
         '&captcha=' + encodeURIComponent(capText) +
-        '&captchaId=' + encodeURIComponent(capId || ''), { cache: 'no-store' })
+        '&captchaId=' + encodeURIComponent(capId || '');
+      function done(d) {
+        clearTimeout(tm);
+        if (d && d.ok) { capText = ''; return jsonRes({ ok: true }); }
+        loadCap();
+        return jsonRes({ message: (d && (d.msg || d.message)) || '发送失败，请稍后重试' }, 400);
+      }
+      function fallback() {
+        clearTimeout(tm);
+        return of(API + '/api/send/' + encodeURIComponent(phone), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d && (d.ok || d.status === 0 || d.status === 1 || d.code === 0)) return jsonRes({ ok: true });
+            return jsonRes({ message: (d && (d.msg || d.message)) || '发送失败，请稍后重试' }, 502);
+          })
+          .catch(function () { return jsonRes({ message: '发送失败，请检查网络后重试' }, 504); });
+      }
+      return of(url, { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
         .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (!d.ok) { loadCap(); return jsonRes({ message: d.msg || '发送失败' }, 400); }
-          capText = '';
-          return jsonRes({ ok: true });
-        });
+        .then(done)
+        .catch(fallback);
     }
 
     return of(u, o);
