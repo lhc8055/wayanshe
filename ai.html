@@ -63,7 +63,7 @@ header{position:relative;z-index:5;flex:none;display:flex;align-items:center;gap
 .ttl em{font:600 9px var(--en);font-style:normal;letter-spacing:.32em;color:var(--dim);margin-top:6px}
 .live{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;letter-spacing:.08em;color:var(--mut);transition:color .4s}
 .live i{width:7px;height:7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 10px #fbbf24;transition:background .4s,box-shadow .4s;animation:pulse 1.6s ease-in-out infinite}
-.live[data-s=ok] i{background:var(--red);box-shadow:0 0 10px var(--red);animation:pulse 2.4s ease-in-out infinite}
+.live[data-s=ok]{color:#22c55e}.live[data-s=ok] i{background:#22c55e;box-shadow:0 0 10px #22c55e;animation:pulse 2.4s ease-in-out infinite}
 .live[data-s=off] i{animation:none}
 @keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
 
