@@ -3,9 +3,9 @@ compatibility_date = "2026-12-01"
 pages_build_output_dir = "./public"
 
 [vars]
-MEDIA_BASE = "https://wys-subs.pages.dev"
-AUTH_BASE = "https://api.wayanshe.xyz"
-ALLOW_ORIGIN = "https://wayanshe.xyz,https://www.wayanshe.xyz,https://lhc8055.github.io"
+MEDIA_BASE = "https://media.wayanshe.xyz"
+AUTH_BASE = "https://wys-auth.pages.dev"
+ALLOW_ORIGIN = "https://wayanshe.xyz,https://www.wayanshe.xyz,https://lhc8055.github.io,https://88sss.top,https://www.88sss.top"
 
 [[d1_databases]]
 binding = "DB"

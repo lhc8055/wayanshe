@@ -65,3 +65,15 @@ CREATE TABLE IF NOT EXISTS static_content (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_static_content ON static_content(key);
+
+-- 用户等级 / 经验：按账号持久化，换设备不丢；xp / level 只升不降
+CREATE TABLE IF NOT EXISTS profiles (
+  uid TEXT PRIMARY KEY,
+  favs TEXT DEFAULT '[]',      -- 收藏列表 JSON（用于计算经验）
+  dones TEXT DEFAULT '[]',     -- 标记已学列表 JSON
+  days TEXT DEFAULT '[]',      -- 每日访问日期 JSON（北京时间）
+  xp INTEGER NOT NULL DEFAULT 0,
+  level INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);

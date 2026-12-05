@@ -16,6 +16,11 @@ const LIMITS = {
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8' };
 const AUTH_CACHE = new Map(); // tokenHash -> { user, exp }
 
+// 等级：经验门槛逐级递增，越往后越难升（与前端 XP_T / XP_NAME 保持一致）
+const XP_T = [0, 40, 100, 200, 350, 550, 800, 1100, 1500];
+const XP_NAME = ['新兵', '列兵', '突击手', '先锋', '战术家', '精英', '指挥官', '传奇', '源能至尊'];
+let XP_TABLE_READY = false;
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return withCors(req, env, new Response(null, { status: 204 }));
@@ -264,6 +269,10 @@ async function route(req, env, url, path) {
     else await env.DB.prepare(`UPDATE msgs SET read=1 WHERE uid=?`).bind(user.id).run();
     return json({ ok: true });
   }
+
+  // ---------- 等级 / 经验（按账号持久化） ----------
+  if (path === '/xp/me' && m === 'GET') return xpProfile(env, user, false, null);
+  if (path === '/xp/sync' && m === 'POST') return xpProfile(env, user, true, await readJson(req));
 
   return json({ ok: false, msg: 'not found' }, 404);
 }
@@ -530,6 +539,114 @@ function appOut(r, env) {
     files: safeParse(r.files, []).map(f => fixFile(env, f)), status: r.status, reason: r.reason || '',
     t: r.created_at, rt: r.reviewed_at || 0
   };
+}
+
+/* ---------------- 等级 / 经验 ---------------- */
+async function ensureXpTable(env) {
+  if (XP_TABLE_READY) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS profiles (
+       uid TEXT PRIMARY KEY,
+       favs TEXT DEFAULT '[]',
+       dones TEXT DEFAULT '[]',
+       days TEXT DEFAULT '[]',
+       xp INTEGER NOT NULL DEFAULT 0,
+       level INTEGER NOT NULL DEFAULT 1,
+       created_at INTEGER NOT NULL,
+       updated_at INTEGER NOT NULL
+     )`
+  ).run();
+  XP_TABLE_READY = true;
+}
+
+// 以北京时间切日，避免 UTC 0 点（中国 8 点）才刷新“每日访问”
+function dayKeyCN() {
+  const d = new Date(Date.now() + 8 * 3600e3);
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+}
+
+function levelInfo(xp) {
+  let level = 1;
+  XP_T.forEach((t, i) => { if (xp >= t) level = i + 1; });
+  level = Math.min(XP_T.length, Math.max(1, level));
+  const max = level >= XP_T.length;
+  const lo = XP_T[level - 1];
+  const hi = max ? lo : XP_T[level];
+  return {
+    level, max, lo, hi,
+    name: XP_NAME[level - 1],
+    pct: max ? 1 : Math.min(1, (xp - lo) / Math.max(1, hi - lo)),
+    tier: level >= 9 ? 'g' : level >= 7 ? 'p' : level >= 4 ? 'b' : 'r'
+  };
+}
+
+async function xpProfile(env, user, sync, body) {
+  await ensureXpTable(env);
+  const now = Date.now();
+  const row = await env.DB.prepare(`SELECT * FROM profiles WHERE uid=?`).bind(user.id).first();
+
+  let favs = row ? safeParse(row.favs, []) : [];
+  let dones = row ? safeParse(row.dones, []) : [];
+  let days = row ? safeParse(row.days, []) : [];
+  if (!Array.isArray(favs)) favs = [];
+  if (!Array.isArray(dones)) dones = [];
+  if (!Array.isArray(days)) days = [];
+
+  // /xp/sync 时用前端最新数据覆盖（收藏、已学），并顺带记一次当日访问
+  if (sync && body) {
+    if (Array.isArray(body.favs)) favs = body.favs.slice(0, 500).map(String);
+    if (Array.isArray(body.dones)) dones = body.dones.slice(0, 500).map(String);
+  }
+  const t = dayKeyCN();
+  if (!days.includes(t)) { days.push(t); if (days.length > 400) days = days.slice(-400); }
+
+  // 投稿数 / 通过数由服务端统计，前端无法伪造
+  const subsRow = await env.DB.prepare(`SELECT COUNT(*) AS c FROM subs WHERE uid=? AND status!='withdrawn'`).bind(user.id).first();
+  const okRow = await env.DB.prepare(`SELECT COUNT(*) AS c FROM subs WHERE uid=? AND status='ok'`).bind(user.id).first();
+  const subs = (subsRow && subsRow.c) || 0;
+  const okCount = (okRow && okRow.c) || 0;
+
+  const rows = [
+    ['dy', '每日访问', 5, days.length],
+    ['f', '收藏内容', 10, favs.length],
+    ['d', '标记已学', 15, dones.length],
+    ['n', '投稿点位', 20, subs],
+    ['ok', '投稿通过', 80, okCount]
+  ];
+  const raw = rows.reduce((a, r) => a + r[2] * r[3], 0);
+  // 等级只升不降：取历史最高经验
+  const xp = Math.max(raw, row ? (+row.xp || 0) : 0);
+  const info = levelInfo(xp);
+
+  const payload = {
+    ok: true,
+    xp,
+    level: info.level,
+    name: info.name,
+    max: info.max,
+    lo: info.lo,
+    hi: info.hi,
+    pct: info.pct,
+    tier: info.tier,
+    rows,
+    days: days.length,
+    favs: favs.length,
+    dones: dones.length,
+    subs,
+    okCount
+  };
+
+  const favsStr = JSON.stringify(favs), donesStr = JSON.stringify(dones), daysStr = JSON.stringify(days);
+  if (row) {
+    await env.DB.prepare(
+      `UPDATE profiles SET favs=?, dones=?, days=?, xp=?, level=?, updated_at=? WHERE uid=?`
+    ).bind(favsStr, donesStr, daysStr, xp, info.level, now, user.id).run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO profiles (uid, favs, dones, days, xp, level, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`
+    ).bind(user.id, favsStr, donesStr, daysStr, xp, info.level, now, now).run();
+  }
+  return json(payload);
 }
 
 /* ---------------- 工具 ---------------- */
