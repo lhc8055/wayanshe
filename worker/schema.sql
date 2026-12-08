@@ -106,3 +106,18 @@ CREATE TABLE IF NOT EXISTS spot_comments (
   t INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_spot_comments_spot ON spot_comments(spot_id, t DESC);
+
+-- 实名校验：一个账号只核一次，核过永久有效。
+-- 只存掩码与哈希，不存姓名/身份证/手机号明文。
+CREATE TABLE IF NOT EXISTS realname (
+  uid TEXT PRIMARY KEY,
+  name_masked TEXT,
+  id_hash TEXT,
+  id_masked TEXT,
+  phone_masked TEXT,
+  provider TEXT,
+  verified_at INTEGER NOT NULL
+);
+
+-- 点位作者头像（投稿时从登录服务快照，/public/spots 带出 avatar）
+ALTER TABLE subs ADD COLUMN av TEXT DEFAULT '';

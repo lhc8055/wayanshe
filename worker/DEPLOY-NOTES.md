@@ -44,3 +44,25 @@ POST /spots/:id/fav   {on}        -> {ok,favs,on}      需登录
 GET  /spots/:id/comments          -> {items:[{id,name,av,text,likes,t}]}  t 毫秒，倒序 100
 POST /spots/:id/comments {text}   -> {item:{...mine:1}} 1–200 字，需登录
 ```
+
+## 5. 实名认证（评论前置）
+
+上游 `https://xiaowunb.top/z3.php?name=&id=&phone=` 返回纯文本，含 `🟢` 视为通过、`🔴` 视为不通过。
+
+**重要：这个上游对同一组输入会随机返回结果**（实测同一组输入连打 10 次：6 次 🟢、4 次 🔴），
+它只校验格式，不做真实三要素比对，并且会把传入的 name/id/phone 原样回显。
+因此：
+
+- 真正拦「乱填」的是**本地严格校验**：身份证 18 位 + GB11643 校验位 + 出生日期合法 + 手机号 `1[3-9]\d{9}`；
+- 上游判定最多重试 `RN_TRIES = 4` 次，任意一次 🟢 即通过（单次通过率约 60%，4 次后约 97%）；
+- 一个账号只核一次，`realname` 表落库**只有掩码和哈希**（`测**` / `110101********1237` / `138****8000` + sha256(id|salt)），不存明文，也不打日志；
+- 评论接口 `POST /spots/:id/comments` 在未实名时返回 `403 {ok:false,code:'NEED_REALNAME'}`，前端据此弹实名窗并在通过后自动重发。
+
+换 `REALNAME_SALT` 会让已存的 `id_hash` 全部失效（掩码不受影响）。
+
+接口：
+
+```
+GET  /realname/status   -> {ok,verified,name,at}          需登录
+POST /realname/verify   -> {ok,verified,name}             需登录，body {name,id,phone}
+```

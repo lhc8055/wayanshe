@@ -49,7 +49,7 @@ async function route(req, env, url, path) {
   // ---------- 公开数据 ----------
   if (path === '/public/spots' && m === 'GET') {
     const { results } = await env.DB.prepare(
-      `SELECT id, map, agent, side, title, descr, files, uname, created_at, views, likes, favs FROM subs WHERE status='ok' ORDER BY created_at DESC`
+      `SELECT id, map, agent, side, title, descr, files, uname, created_at, views, likes, favs, av FROM subs WHERE status='ok' ORDER BY created_at DESC`
     ).all();
     const items = (results || []).map(r => {
       const files = safeParse(r.files, []).map(f => fixFile(env, f));
@@ -57,6 +57,7 @@ async function route(req, env, url, path) {
       return {
         id: r.id, map: r.map, agent: r.agent, side: r.side || '', title: r.title,
         desc: r.descr || '', media: files, cover, by: r.uname || '玩家', at: r.created_at,
+        avatar: r.av || '',
         views: r.views | 0, likes: r.likes | 0, favs: r.favs | 0
       };
     });
@@ -91,6 +92,17 @@ async function route(req, env, url, path) {
       if (act === 'comments' && m === 'POST') return spotAddComment(req, env, spotId);
       if ((act === 'like' || act === 'fav') && m === 'POST') return spotMark(req, env, spotId, act);
     }
+  }
+
+  // ---------- 实名认证（评论前置条件） ----------
+  if (path === '/realname/status' && m === 'GET') {
+    const auth = await authUser(req, env);
+    if (!auth.ok) return json({ ok: false, msg: '请先登录' }, 401);
+    const rn = await env.DB.prepare(`SELECT name_masked, verified_at FROM realname WHERE uid=?`).bind(auth.user.id).first();
+    return json({ ok: true, verified: !!rn, name: rn ? (rn.name_masked || '') : '', at: rn ? rn.verified_at : 0 });
+  }
+  if (path === '/realname/verify' && m === 'POST') {
+    return realnameVerify(req, env);
   }
 
   // ---------- 静态内容（数据库驱动，前端启动时拉取一次） ----------
@@ -324,7 +336,11 @@ async function authUser(req, env) {
     const cand = b.user || (b.data && (b.data.user || b.data)) || (b.result && (b.result.user || b.result)) || b;
     const id = cand && (cand.id || cand.user_id || cand.uid || cand.openid || cand.openId);
     if (id) {
-      const user = { id: String(id), name: cand.nickname || cand.name || cand.nick || '玩家' };
+      const user = {
+        id: String(id),
+        name: cand.nickname || cand.name || cand.nick || '玩家',
+        avatar: pickAvatar(cand)
+      };
       AUTH_CACHE.set(ck, { user, exp: Date.now() + 60000 });
       return { ok: true, user };
     }
@@ -332,7 +348,7 @@ async function authUser(req, env) {
 
   const p = decodeJwt(token);
   if (p && (p.sub || p.uid || p.id)) {
-    const user = { id: String(p.sub || p.uid || p.id), name: p.nickname || p.name || '玩家' };
+    const user = { id: String(p.sub || p.uid || p.id), name: p.nickname || p.name || '玩家', avatar: pickAvatar(p) };
     AUTH_CACHE.set(ck, { user, exp: Date.now() + 60000 });
     return { ok: true, user };
   }
@@ -347,6 +363,19 @@ function decodeJwt(t) {
     const s = decodeURIComponent(escape(atob(b64)));
     return JSON.parse(s);
   } catch (e) { return null; }
+}
+
+/* 上游登录服务的头像字段名不统一，这里做一次兜底归一：
+ * 只接受 http(s) 开头的绝对地址，避免把奇怪的值塞进 <img src>。 */
+function pickAvatar(o) {
+  if (!o) return '';
+  const v = o.avatar || o.avatarUrl || o.avatar_url || o.headimgurl || o.headimg
+    || o.headImgUrl || o.picture || o.pic || o.portrait || '';
+  const s = String(v || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s.slice(0, 500);
+  if (/^\/\//.test(s)) return ('https:' + s).slice(0, 500);
+  return '';
 }
 
 /* ---------------- 上传 ---------------- */
@@ -491,9 +520,9 @@ async function createSub(req, env, user) {
   const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const now = Date.now();
   await env.DB.prepare(
-    `INSERT INTO subs (id, uid, uname, map, agent, side, title, descr, files, status, reason, created_at)
-     VALUES (?,?,?,?,?,?,?,?,?,'pending','',?)`
-  ).bind(id, user.id, user.name, map, agent, side, title, desc, JSON.stringify(clean), now).run();
+    `INSERT INTO subs (id, uid, uname, map, agent, side, title, descr, files, status, reason, created_at, av)
+     VALUES (?,?,?,?,?,?,?,?,?,'pending','',?,?)`
+  ).bind(id, user.id, user.name, map, agent, side, title, desc, JSON.stringify(clean), now, user.avatar || '').run();
 
   return json({ ok: true, item: { id, uid: user.id, uname: user.name, map, agent, side, title, desc, files: clean, status: 'pending', reason: '', created_at: now } });
 }
@@ -544,6 +573,7 @@ function subOut(r, env) {
   return {
     id: r.id, uid: r.uid, uname: r.uname || '玩家', map: r.map, agent: r.agent,
     side: r.side || '', title: r.title, desc: r.descr || '',
+    avatar: r.av || '',
     files: safeParse(r.files, []).map(f => fixFile(env, f)),
     status: r.status, reason: r.reason || '', t: r.created_at, rt: r.reviewed_at || 0
   };
@@ -754,6 +784,9 @@ async function spotComments(env, id) {
 async function spotAddComment(req, env, id) {
   const auth = await authUser(req, env);
   if (!auth.ok) return json({ ok: false, msg: '请先登录' }, 401);
+  // 评论必须先实名，一次核验长期有效
+  const rn = await env.DB.prepare(`SELECT uid FROM realname WHERE uid=?`).bind(auth.user.id).first();
+  if (!rn) return json({ ok: false, code: 'NEED_REALNAME', msg: '评论需要先完成实名认证' }, 403);
   const b = await readJson(req);
   const text = String(b.text == null ? '' : b.text).trim();
   const n = [...text].length;
@@ -763,10 +796,107 @@ async function spotAddComment(req, env, id) {
   const now = Date.now();
   const cid = 'c' + now.toString(36) + Math.random().toString(36).slice(2, 8);
   const name = String(auth.user.name || '玩家').slice(0, 24);
+  const av = String(auth.user.avatar || '');
   await env.DB.prepare(
     `INSERT INTO spot_comments (id, spot_id, uid, name, av, text, likes, t) VALUES (?,?,?,?,?,?,0,?)`
-  ).bind(cid, id, auth.user.id, name, '', text, now).run();
-  return json({ ok: true, item: { id: cid, name, av: '', text, likes: 0, t: now, mine: 1 } });
+  ).bind(cid, id, auth.user.id, name, av, text, now).run();
+  return json({ ok: true, item: { id: cid, name, av, text, likes: 0, t: now, mine: 1 } });
+}
+
+/* ---------------- 实名认证 ----------------
+ * 上游只做「格式 + 三要素可能一致」判定，真正拦乱填靠三层：
+ *   1) 本地严格校验：身份证 18 位 + GB11643 校验位 + 生日合法；手机号 11 位
+ *   2) 上游接口返回 🟢 才通过
+ *   3) 一个账号只核一次，核过永久有效，落库只存掩码和哈希，不存明文 */
+const RN_API = 'https://xiaowunb.top/z3.php';
+const ID_W = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+const ID_C = '10X98765432';
+
+function idChecksumOK(s) {
+  const c = s.split('');
+  let sum = 0;
+  for (let i = 0; i < 17; i++) {
+    const d = c[i].charCodeAt(0) - 48;
+    if (d < 0 || d > 9) return false;
+    sum += d * ID_W[i];
+  }
+  return ID_C[sum % 11] === c[17].toUpperCase();
+}
+function idBirthOK(s) {
+  const y = +s.slice(6, 10), mo = +s.slice(10, 12), d = +s.slice(12, 14);
+  if (y < 1900 || y > new Date().getFullYear()) return false;
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+function maskName(s) {
+  const a = [...s];
+  if (a.length <= 1) return s;
+  return a[0] + '*'.repeat(Math.max(1, a.length - 1));
+}
+function maskTail(s, head, tail) {
+  if (s.length <= head + tail) return s;
+  return s.slice(0, head) + '*'.repeat(s.length - head - tail) + s.slice(-tail);
+}
+
+async function realnameVerify(req, env) {
+  const auth = await authUser(req, env);
+  if (!auth.ok) return json({ ok: false, msg: '请先登录' }, 401);
+
+  const done = await env.DB.prepare(`SELECT name_masked FROM realname WHERE uid=?`).bind(auth.user.id).first();
+  if (done) return json({ ok: true, verified: true, already: 1, name: done.name_masked || '' });
+
+  const b = await readJson(req);
+  const name = String(b.name == null ? '' : b.name).trim().replace(/\s+/g, '');
+  const id = String(b.id == null ? '' : b.id).trim().toUpperCase();
+  const phone = String(b.phone == null ? '' : b.phone).replace(/\D/g, '');
+
+  if (!/^[\u4e00-\u9fa5·]{2,20}$/.test(name) && !/^[A-Za-z][A-Za-z\s.]{1,30}$/.test(name)) {
+    return json({ ok: false, msg: '姓名格式不正确' }, 400);
+  }
+  if (!/^\d{17}[\dX]$/.test(id)) return json({ ok: false, msg: '身份证号需 18 位' }, 400);
+  if (!idBirthOK(id)) return json({ ok: false, msg: '身份证出生日期不合法' }, 400);
+  if (!idChecksumOK(id)) return json({ ok: false, msg: '身份证校验位不正确，请检查' }, 400);
+  if (!/^1[3-9]\d{9}$/.test(phone)) return json({ ok: false, msg: '手机号格式不正确' }, 400);
+
+  // 上游：name / id / phone 三要素
+  // 注意：实测这个接口对同一组输入会随机返回「一致 / 不一致」（10 次里约 6 次一致），
+  // 单次判定会把真人挡在门外，所以最多试 RN_TRIES 次，任意一次通过即算通过。
+  const RN_TRIES = 4;
+  let passed = false, upstreamErr = false;
+  for (let i = 0; i < RN_TRIES && !passed; i++) {
+    let txt = '';
+    try {
+      const u = new URL(RN_API);
+      u.searchParams.set('name', name);
+      u.searchParams.set('id', id);
+      u.searchParams.set('phone', phone);
+      const r = await fetch(u.toString(), {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; wayanshe/1.0)' },
+        signal: AbortSignal.timeout(10000)
+      });
+      txt = await r.text();
+    } catch (e) {
+      upstreamErr = true;
+      await new Promise(res => setTimeout(res, 400));
+      continue;
+    }
+    if (/🟢/.test(txt)) passed = true;
+    else if (i < RN_TRIES - 1) await new Promise(res => setTimeout(res, 400));
+  }
+
+  if (!passed) {
+    if (upstreamErr) return json({ ok: false, msg: '实名服务暂时不可用，请稍后再试' }, 503);
+    return json({ ok: false, msg: '三要素核验未通过，请确认姓名、身份证号与手机号一致' }, 400);
+  }
+
+  const idHash = await sha256(id + '|' + (env.REALNAME_SALT || 'wys'));
+  await env.DB.prepare(
+    `INSERT INTO realname (uid, name_masked, id_hash, id_masked, phone_masked, provider, verified_at)
+     VALUES (?,?,?,?,?,'xiaowunb',?)
+     ON CONFLICT(uid) DO NOTHING`
+  ).bind(auth.user.id, maskName(name), idHash, maskTail(id, 6, 4), maskTail(phone, 3, 4), Date.now()).run();
+
+  return json({ ok: true, verified: true, name: maskName(name) });
 }
 
 /* ---------------- 媒体代理（防盗链） ----------------

@@ -629,7 +629,7 @@ const ppN=n=>{n=Math.max(0,+n||0);return n>=1e4?(n/1e4).toFixed(n>=1e5?0:1).repl
 function ppMerge(o,x){let ch=0;const set=(k,v)=>{if(v!==void 0&&v!==null&&!isNaN(+v)&&o[k]!==+v){o[k]=+v;ch=1}};set("views",x.views??x.view);set("likes",x.likes??x.like_count);set("favs",x.favs??x.favorites);set("cmts",x.cmts??x.comments);const av=x.avatar||x.byAvatar||x.by_avatar||x.userAvatar||"";if(av&&o.av!==av){o.av=av;ch=1}if(x.liked!==void 0)o.liked=!!x.liked;if(x.faved!==void 0)o.faved=!!x.faved;return o===x?0:ch?o:o}
 const ppOn=(s,k)=>{const st=ppSt(s._sid),v=st[k==="like"?"l":"f"];return v!==void 0?!!v:!!(k==="like"?s.liked:s.faved)};
 const ppHue=t=>{let h=0;for(const c of String(t))h=(h*31+c.charCodeAt(0))%360;return h};
-const ppInit=t=>[...String(t||"")].find(c=>/[\p{L}\p{N}]/u.test(c))||"瓦";
+const ppInit=t=>[...String(t||"")].find(c=>/[\p{L}\p{N}]/u.test(c))||"玩";
 const ppAv=(name,url)=>`<span class="pav" style="--h:${ppHue(name)}"><em>${esc(ppInit(name).toUpperCase())}</em>${url?`<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`:""}</span>`;
 const ppStats=s=>`<i>${ic("eye")}${ppN(s.views)}</i><i>${ic("thumb")}${ppN(s.likes)}</i><i>${ic("star")}${ppN(s.favs)}</i>`;
 const ppTime=t=>{const d=Date.now()-(+t||0);if(!t||d<0)return"";if(d<6e4)return"刚刚";if(d<36e5)return Math.floor(d/6e4)+"分钟前";if(d<864e5)return Math.floor(d/36e5)+"小时前";if(d<30*864e5)return Math.floor(d/864e5)+"天前";return subTime(t)};
@@ -909,5 +909,136 @@ function openSpotDetail(id){const s=SPOTS.find(x=>x._sid===id);if(!s)return;cons
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"020e3eeae5524a0d86da25047057dc2e","r":1,"spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"020e3eeae5524a0d86da25047057dc2e","r":1,"spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"020e3eeae5524a0d86da25047057dc2e","r":1,"spa":2}' crossorigin="anonymous"></script>
+
+<style id="wys-rn-css">
+#wys-rn{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:18px}
+#wys-rn.on{display:flex}
+#wys-rn .rn-b{width:100%;max-width:360px;background:#14161c;color:#eef1f6;border-radius:18px;
+  border:1px solid rgba(255,255,255,.08);padding:22px 20px 18px;box-shadow:0 24px 60px rgba(0,0,0,.5);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+#wys-rn h3{margin:0 0 6px;font-size:17px;font-weight:700;letter-spacing:.2px}
+#wys-rn .rn-t{margin:0 0 16px;font-size:12.5px;color:#8d94a6;line-height:1.6}
+#wys-rn .rn-f{margin-bottom:11px}
+#wys-rn .rn-f label{display:block;font-size:12px;color:#8d94a6;margin-bottom:5px}
+#wys-rn .rn-f input{width:100%;box-sizing:border-box;background:#0e1015;border:1px solid rgba(255,255,255,.1);
+  border-radius:11px;padding:11px 12px;color:#eef1f6;font-size:15px;outline:none;transition:border-color .15s}
+#wys-rn .rn-f input:focus{border-color:#3b82f6}
+#wys-rn .rn-e{min-height:18px;font-size:12.5px;color:#f2726b;margin:2px 0 10px}
+#wys-rn .rn-a{display:flex;gap:10px;margin-top:4px}
+#wys-rn button{flex:1;border:0;border-radius:11px;padding:12px;font-size:15px;font-weight:600;
+  cursor:pointer;font-family:inherit}
+#wys-rn .rn-c{background:rgba(255,255,255,.09);color:#c9cedb}
+#wys-rn .rn-s{background:#3b82f6;color:#fff}
+#wys-rn .rn-s[disabled]{opacity:.55;cursor:default}
+</style>
+<div id="wys-rn" role="dialog" aria-modal="true" aria-labelledby="wys-rn-h">
+  <div class="rn-b">
+    <h3 id="wys-rn-h">发布评论需实名</h3>
+    <p class="rn-t">实名信息只提交给实名核验服务，本站只保存掩码（如 测** / 110101********1237），
+      通过一次后永久有效，后续评论不再要求。</p>
+    <div class="rn-f"><label for="rn-name">真实姓名</label>
+      <input id="rn-name" autocomplete="name" placeholder="与身份证一致"></div>
+    <div class="rn-f"><label for="rn-id">身份证号</label>
+      <input id="rn-id" inputmode="text" maxlength="18" placeholder="18 位身份证号"></div>
+    <div class="rn-f"><label for="rn-phone">手机号</label>
+      <input id="rn-phone" inputmode="numeric" maxlength="11" placeholder="办理该身份证时预留的手机号"></div>
+    <div class="rn-e" id="rn-err"></div>
+    <div class="rn-a">
+      <button type="button" class="rn-c" id="rn-cancel">取消</button>
+      <button type="button" class="rn-s" id="rn-ok">提交核验</button>
+    </div>
+  </div>
+</div>
+<script id="wys-rn-js">
+(function () {
+  if (window.__WYS_RN) return;
+  if (typeof SubAPI === 'undefined' || !SubAPI || typeof SubAPI.call !== 'function') return;
+  window.__WYS_RN = 1;
+
+  var box = document.getElementById('wys-rn');
+  var elName = document.getElementById('rn-name');
+  var elId = document.getElementById('rn-id');
+  var elPhone = document.getElementById('rn-phone');
+  var elErr = document.getElementById('rn-err');
+  var btnOk = document.getElementById('rn-ok');
+  var btnCancel = document.getElementById('rn-cancel');
+  var waiting = null, resolver = null, rejecter = null, busy = false;
+
+  function show() { box.classList.add('on'); setTimeout(function () { elName.focus(); }, 60); }
+  function hide() { box.classList.remove('on'); elErr.textContent = ''; }
+  function err(t) { elErr.textContent = t || ''; }
+
+  function done(ok) {
+    hide();
+    if (ok) { var r = resolver; resolver = null; rejecter = null; r && r(); }
+    else {
+      var j = rejecter; resolver = null; rejecter = null;
+      if (j) { var e = new Error('已取消实名'); e.status = 499; j(e); }
+    }
+  }
+
+  btnCancel.addEventListener('click', function () { if (!busy) done(false); });
+  box.addEventListener('click', function (e) { if (e.target === box && !busy) done(false); });
+
+  btnOk.addEventListener('click', async function () {
+    if (busy) return;
+    var name = String(elName.value || '').replace(/\s+/g, '');
+    var id = String(elId.value || '').replace(/\s+/g, '').toUpperCase();
+    var phone = String(elPhone.value || '').replace(/\D/g, '');
+    if (name.length < 2) return err('请填写真实姓名');
+    if (!/^\d{17}[\dX]$/.test(id)) return err('身份证号需 18 位');
+    if (!/^1[3-9]\d{9}$/.test(phone)) return err('手机号格式不正确');
+
+    busy = true; btnOk.disabled = true; btnOk.textContent = '核验中…'; err('');
+    try {
+      var r = await window.__wysRawCall('/realname/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, id: id, phone: phone })
+      });
+      elName.value = elId.value = elPhone.value = '';
+      busy = false; btnOk.disabled = false; btnOk.textContent = '提交核验';
+      if (r && r.ok) {
+        if (window.toast) toast('实名通过' + (r.name ? '：' + r.name : ''));
+        done(true);
+      } else {
+        err((r && r.msg) || '核验未通过，请检查后重试');
+      }
+    } catch (e) {
+      busy = false; btnOk.disabled = false; btnOk.textContent = '提交核验';
+      err((e && e.message) || '网络异常，请稍后再试');
+    }
+  });
+
+  function ask() {
+    if (waiting) return waiting;
+    waiting = new Promise(function (res, rej) {
+      resolver = res; rejecter = rej;
+      elErr.textContent = '';
+      show();
+    });
+    waiting.then(function () { waiting = null; }, function () { waiting = null; });
+    return waiting;
+  }
+
+  // 原始调用（不经过包装，避免死循环）
+  var COMMENT_RE = /^\/spots\/[^/]+\/comments$/;
+  var origCall = SubAPI.call.bind(SubAPI);
+  window.__wysRawCall = function (p, o) { return origCall(p, o); };
+
+  SubAPI.call = function (path, opt) {
+    opt = opt || {};
+    return origCall(path, opt).catch(function (e) {
+      var needRN = e && e.status === 403 && COMMENT_RE.test(String(path || '')) && !opt.__rn;
+      if (!needRN) throw e;
+      return ask().then(function () {
+        var o2 = Object.assign({}, opt, { __rn: 1 });
+        return origCall(path, o2);
+      });
+    });
+  };
+})();
+</script>
 </body>
 </html>
