@@ -49,14 +49,15 @@ async function route(req, env, url, path) {
   // ---------- 公开数据 ----------
   if (path === '/public/spots' && m === 'GET') {
     const { results } = await env.DB.prepare(
-      `SELECT id, map, agent, side, title, descr, files, uname, created_at FROM subs WHERE status='ok' ORDER BY created_at DESC`
+      `SELECT id, map, agent, side, title, descr, files, uname, created_at, views, likes, favs FROM subs WHERE status='ok' ORDER BY created_at DESC`
     ).all();
     const items = (results || []).map(r => {
       const files = safeParse(r.files, []).map(f => fixFile(env, f));
       const cover = (files.find(f => f && f.type === 'image') || {}).url || '';
       return {
         id: r.id, map: r.map, agent: r.agent, side: r.side || '', title: r.title,
-        desc: r.descr || '', media: files, cover, by: r.uname || '玩家', at: r.created_at
+        desc: r.descr || '', media: files, cover, by: r.uname || '玩家', at: r.created_at,
+        views: r.views | 0, likes: r.likes | 0, favs: r.favs | 0
       };
     });
     return json({ ok: true, items });
@@ -75,6 +76,21 @@ async function route(req, env, url, path) {
       };
     });
     return json({ ok: true, items });
+  }
+
+  // ---------- 点位互动（浏览/点赞/收藏/评论） ----------
+  // 前端失败会静默退化到 localStorage，所以这里必须稳：除登录态外一律 2xx。
+  if (path.startsWith('/spots/')) {
+    const sm = /^\/spots\/([^/]+)\/(view|like|fav|comments)$/.exec(path);
+    if (sm) {
+      let spotId = sm[1];
+      try { spotId = decodeURIComponent(spotId); } catch (e) {}
+      const act = sm[2];
+      if (act === 'view' && m === 'POST') return spotView(env, spotId);
+      if (act === 'comments' && m === 'GET') return spotComments(env, spotId);
+      if (act === 'comments' && m === 'POST') return spotAddComment(req, env, spotId);
+      if ((act === 'like' || act === 'fav') && m === 'POST') return spotMark(req, env, spotId, act);
+    }
   }
 
   // ---------- 静态内容（数据库驱动，前端启动时拉取一次） ----------
@@ -684,20 +700,95 @@ function withCors(req, env, res) {
   return new Response(res.body, { status: res.status, headers: h });
 }
 
+/* ---------------- 点位互动 ---------------- */
+const CM_MIN = 1, CM_MAX = 200, CM_PAGE = 100;
+
+async function spotExists(env, id) {
+  const r = await env.DB.prepare(`SELECT id FROM subs WHERE id=? AND status='ok'`).bind(id).first();
+  return !!(r && r.id);
+}
+
+async function spotView(env, id) {
+  // 浏览量不要求登录；只统计审核通过的点位
+  const r = await env.DB.prepare(
+    `UPDATE subs SET views=COALESCE(views,0)+1 WHERE id=? AND status='ok'`
+  ).bind(id).run();
+  const changed = r && r.meta ? r.meta.changes : 0;
+  if (!changed) return json({ ok: false, msg: 'not found' }, 404);
+  const row = await env.DB.prepare(`SELECT views FROM subs WHERE id=?`).bind(id).first();
+  return json({ ok: true, views: (row && row.views) | 0 });
+}
+
+async function spotMark(req, env, id, kind) {
+  const auth = await authUser(req, env);
+  if (!auth.ok) return json({ ok: false, msg: '请先登录' }, 401);
+  const b = await readJson(req);
+  const on = b.on === true || b.on === 1 || b.on === '1' || b.on === 'true';
+  if (!(await spotExists(env, id))) return json({ ok: false, msg: 'not found' }, 404);
+
+  await env.DB.prepare(
+    `INSERT INTO spot_marks (uid, spot_id, kind, "on", updated_at) VALUES (?,?,?,?,?)
+     ON CONFLICT(uid, spot_id, kind) DO UPDATE SET "on"=excluded."on", updated_at=excluded.updated_at`
+  ).bind(auth.user.id, id, kind, on ? 1 : 0, Date.now()).run();
+
+  const cnt = await env.DB.prepare(
+    `SELECT COUNT(*) AS c FROM spot_marks WHERE spot_id=? AND kind=? AND "on"=1`
+  ).bind(id, kind).first();
+  const n = (cnt && cnt.c) | 0;
+  const col = kind === 'like' ? 'likes' : 'favs';
+  await env.DB.prepare(`UPDATE subs SET ${col}=? WHERE id=?`).bind(n, id).run();
+  return json({ ok: true, [col]: n, on });
+}
+
+async function spotComments(env, id) {
+  const { results } = await env.DB.prepare(
+    `SELECT id, uid, name, av, text, likes, t FROM spot_comments WHERE spot_id=? ORDER BY t DESC LIMIT ?`
+  ).bind(id, CM_PAGE).all();
+  const items = (results || []).map(c => ({
+    id: c.id, name: c.name || '玩家', av: c.av || '', text: c.text,
+    likes: c.likes | 0, t: c.t
+  }));
+  return json({ ok: true, items });
+}
+
+async function spotAddComment(req, env, id) {
+  const auth = await authUser(req, env);
+  if (!auth.ok) return json({ ok: false, msg: '请先登录' }, 401);
+  const b = await readJson(req);
+  const text = String(b.text == null ? '' : b.text).trim();
+  const n = [...text].length;
+  if (n < CM_MIN || n > CM_MAX) return json({ ok: false, msg: `评论需 ${CM_MIN}–${CM_MAX} 字` }, 400);
+  if (!(await spotExists(env, id))) return json({ ok: false, msg: '点位不存在' }, 404);
+
+  const now = Date.now();
+  const cid = 'c' + now.toString(36) + Math.random().toString(36).slice(2, 8);
+  const name = String(auth.user.name || '玩家').slice(0, 24);
+  await env.DB.prepare(
+    `INSERT INTO spot_comments (id, spot_id, uid, name, av, text, likes, t) VALUES (?,?,?,?,?,?,0,?)`
+  ).bind(cid, id, auth.user.id, name, '', text, now).run();
+  return json({ ok: true, item: { id: cid, name, av: '', text, likes: 0, t: now, mine: 1 } });
+}
+
 /* ---------------- 媒体代理（防盗链） ----------------
  * 所有投稿图片/视频统一走 /media/<key>，不再暴露 R2 公共域名。
- * Referer 在白名单内才放行；空 Referer 放行（用户直接打开、后台新标签预览、部分手机浏览器不带 Referer）。 */
+ * 白名单是精确域名列表（env.MEDIA_REFERER_ALLOW），不做后缀通配、不整站放行：
+ * 移动端 WebView / 微信内打开常常不带 Referer，空 Referer 必须放行，否则白屏。
+ * 白名单只对「回源请求」有效，所以响应必须是 private，让边缘不缓存、每个请求都过校验。 */
 function mediaUrl(env, key) {
   return (env.MEDIA_BASE || '') + '/media/' + key;
 }
 function fixFile(env, f) {
   return f && f.key ? Object.assign({}, f, { url: mediaUrl(env, f.key) }) : f;
 }
-function refererAllowed(ref) {
+const REFERER_DEFAULT = 'wayanshe.xyz,www.wayanshe.xyz,88sss.top,www.88sss.top';
+function refererAllowed(env, ref) {
   try {
-    const h = new URL(ref).hostname;
-    return h === 'wayanshe.xyz' || h.endsWith('.wayanshe.xyz')
-      || h === 'lhc8055.github.io' || h === 'localhost' || h === '127.0.0.1';
+    const h = new URL(ref).hostname.toLowerCase();
+    const list = String(env.MEDIA_REFERER_ALLOW || REFERER_DEFAULT)
+      .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (list.includes(h)) return true;
+    // 本地开发与后台预览
+    return h === 'localhost' || h === '127.0.0.1';
   } catch (e) { return false; }
 }
 function parseRange(header, size) {
@@ -720,7 +811,7 @@ async function serveMedia(req, env, key) {
   if (!key || key.includes('..')) return json({ ok: false, msg: 'not found' }, 404);
 
   const ref = req.headers.get('Referer') || '';
-  if (ref && !refererAllowed(ref)) return json({ ok: false, msg: '禁止外链访问' }, 403);
+  if (ref && !refererAllowed(env, ref)) return json({ ok: false, msg: '禁止外链访问' }, 403);
 
   const meta = await env.MEDIA.head(key);
   if (!meta) return json({ ok: false, msg: 'not found' }, 404);
@@ -728,7 +819,9 @@ async function serveMedia(req, env, key) {
   const size = meta.size;
   const h = new Headers();
   h.set('Content-Type', (meta.httpMetadata && meta.httpMetadata.contentType) || 'application/octet-stream');
-  h.set('Cache-Control', (meta.httpMetadata && meta.httpMetadata.cacheControl) || 'public, max-age=31536000, immutable');
+  // 必须 private：R2 元数据里的 public/immutable 会让边缘缓存命中后跳过 Referer 校验，
+  // 等于白名单形同虚设。private 只允许浏览器缓存，回源每次都会过上面的判断。
+  h.set('Cache-Control', 'private, max-age=86400');
   h.set('Accept-Ranges', 'bytes');
   if (meta.httpEtag) h.set('ETag', meta.httpEtag);
 

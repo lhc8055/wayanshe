@@ -77,3 +77,32 @@ CREATE TABLE IF NOT EXISTS profiles (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- 点位互动统计：浏览 / 点赞 / 收藏（计数冗余在 subs 上，/public/spots 直接带出）
+ALTER TABLE subs ADD COLUMN views INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE subs ADD COLUMN likes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE subs ADD COLUMN favs INTEGER NOT NULL DEFAULT 0;
+
+-- 点位点赞/收藏去重：同一用户同一类型只留一行，"on" 表示当前是否有效
+CREATE TABLE IF NOT EXISTS spot_marks (
+  uid TEXT NOT NULL,
+  spot_id TEXT NOT NULL,
+  kind TEXT NOT NULL,          -- like | fav
+  "on" INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (uid, spot_id, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_spot_marks_spot ON spot_marks(spot_id, kind, "on");
+
+-- 点位评论：name/av 在写入时快照，避免用户改名后历史评论跟着变
+CREATE TABLE IF NOT EXISTS spot_comments (
+  id TEXT PRIMARY KEY,
+  spot_id TEXT NOT NULL,
+  uid TEXT NOT NULL,
+  name TEXT,
+  av TEXT,
+  text TEXT NOT NULL,
+  likes INTEGER NOT NULL DEFAULT 0,
+  t INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_spot_comments_spot ON spot_comments(spot_id, t DESC);

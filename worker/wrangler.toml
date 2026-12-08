@@ -6,6 +6,8 @@ pages_build_output_dir = "./public"
 MEDIA_BASE = "https://media.wayanshe.xyz"
 AUTH_BASE = "https://wys-auth.pages.dev"
 ALLOW_ORIGIN = "https://wayanshe.xyz,https://www.wayanshe.xyz,https://lhc8055.github.io,https://88sss.top,https://www.88sss.top"
+# /media/ 反链白名单：精确域名，逗号分隔。空 Referer 一律放行（移动端 WebView / 微信内常见）。
+MEDIA_REFERER_ALLOW = "wayanshe.xyz,www.wayanshe.xyz,88sss.top,www.88sss.top"
 
 [[d1_databases]]
 binding = "DB"
