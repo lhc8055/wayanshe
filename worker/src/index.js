@@ -808,7 +808,7 @@ async function spotAddComment(req, env, id) {
  *   1) 本地严格校验：身份证 18 位 + GB11643 校验位 + 生日合法；手机号 11 位
  *   2) 上游接口返回 🟢 才通过
  *   3) 一个账号只核一次，核过永久有效，落库只存掩码和哈希，不存明文 */
-const RN_API = 'https://xiaowunb.top/z3.php';
+const RN_API = 'https://xiaowunb.top/3ys.php';
 const ID_W = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
 const ID_C = '10X98765432';
 
@@ -858,35 +858,58 @@ async function realnameVerify(req, env) {
   if (!idChecksumOK(id)) return json({ ok: false, msg: '身份证校验位不正确，请检查' }, 400);
   if (!/^1[3-9]\d{9}$/.test(phone)) return json({ ok: false, msg: '手机号格式不正确' }, 400);
 
-  // 上游：name / id / phone 三要素
-  // 注意：实测这个接口对同一组输入会随机返回「一致 / 不一致」（10 次里约 6 次一致），
-  // 单次判定会把真人挡在门外，所以最多试 RN_TRIES 次，任意一次通过即算通过。
-  const RN_TRIES = 4;
-  let passed = false, upstreamErr = false;
-  for (let i = 0; i < RN_TRIES && !passed; i++) {
+  // 上游：/3ys.php 参数 name / sfz / sjh，返回纯文本
+  //   通过: "核验结果：三要素一致🟢"
+  //   不通过: "核验结果：三要素不一致🔴"
+  //   参数错: "错误：xxx"
+  //   太频繁: "错误信息：请不要频繁进行操作"（可能和结果同时出现，有结果就以结果为准）
+  const RN_TRIES = 3;
+  let verdict = '';       // pass | fail | badparam | busy | err
+  let badMsg = '';
+  for (let i = 0; i < RN_TRIES; i++) {
     let txt = '';
     try {
       const u = new URL(RN_API);
       u.searchParams.set('name', name);
-      u.searchParams.set('id', id);
-      u.searchParams.set('phone', phone);
+      u.searchParams.set('sfz', id);
+      u.searchParams.set('sjh', phone);
       const r = await fetch(u.toString(), {
         headers: { 'User-Agent': 'Mozilla/5.0 (compatible; wayanshe/1.0)' },
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(12000)
       });
       txt = await r.text();
     } catch (e) {
-      upstreamErr = true;
-      await new Promise(res => setTimeout(res, 400));
+      verdict = 'err';
+      await new Promise(res => setTimeout(res, 600));
       continue;
     }
-    if (/🟢/.test(txt)) passed = true;
-    else if (i < RN_TRIES - 1) await new Promise(res => setTimeout(res, 400));
+
+    // 注意「三要素不一致」包含「三要素一致」，必须先判不一致
+    if (/三要素不一致/.test(txt)) { verdict = 'fail'; break; }
+    if (/三要素一致/.test(txt)) { verdict = 'pass'; break; }
+
+    const m = /错误[：:]\s*([^\n\r]+)/.exec(txt);
+    if (m) {
+      badMsg = m[1].trim();
+      verdict = /频繁/.test(badMsg) ? 'busy' : 'badparam';
+      if (verdict === 'badparam') break;
+    } else {
+      verdict = 'busy';
+    }
+    if (i < RN_TRIES - 1) await new Promise(res => setTimeout(res, 1200));
   }
 
-  if (!passed) {
-    if (upstreamErr) return json({ ok: false, msg: '实名服务暂时不可用，请稍后再试' }, 503);
-    return json({ ok: false, msg: '三要素核验未通过，请确认姓名、身份证号与手机号一致' }, 400);
+  if (verdict !== 'pass') {
+    if (verdict === 'fail') {
+      return json({
+        ok: false,
+        msg: '三要素不一致：姓名、身份证号与手机号必须属于同一人，且手机号须为该身份证本人实名办理'
+      }, 400);
+    }
+    if (verdict === 'badparam') {
+      return json({ ok: false, msg: badMsg || '实名信息有误' }, 400);
+    }
+    return json({ ok: false, msg: '实名核验服务繁忙，请稍后重试' }, 503);
   }
 
   const idHash = await sha256(id + '|' + (env.REALNAME_SALT || 'wys'));

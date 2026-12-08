@@ -59,14 +59,13 @@ PATCH = r'''
 <div id="wys-rn" role="dialog" aria-modal="true" aria-labelledby="wys-rn-h">
   <div class="rn-b">
     <h3 id="wys-rn-h">发布评论需实名</h3>
-    <p class="rn-t">实名信息只提交给实名核验服务，本站只保存掩码（如 测** / 110101********1237），
-      通过一次后永久有效，后续评论不再要求。</p>
+    <p class="rn-t">姓名、身份证号、手机号<b>必须是同一人</b>；手机号须为该身份证<b>本人实名办理</b>的号码，填别人的号码会核验不通过。<br>信息只提交给实名核验服务，本站仅保存掩码（如 测** / 110101********1237），通过一次后永久有效，后续评论不再要求。</p>
     <div class="rn-f"><label for="rn-name">真实姓名</label>
       <input id="rn-name" autocomplete="name" placeholder="与身份证一致"></div>
     <div class="rn-f"><label for="rn-id">身份证号</label>
       <input id="rn-id" inputmode="text" maxlength="18" placeholder="18 位身份证号"></div>
     <div class="rn-f"><label for="rn-phone">手机号</label>
-      <input id="rn-phone" inputmode="numeric" maxlength="11" placeholder="办理该身份证时预留的手机号"></div>
+      <input id="rn-phone" inputmode="numeric" maxlength="11" placeholder="该身份证本人办理的手机号"></div>
     <div class="rn-e" id="rn-err"></div>
     <div class="rn-a">
       <button type="button" class="rn-c" id="rn-cancel">取消</button>
@@ -110,7 +109,7 @@ PATCH = r'''
     var name = String(elName.value || '').replace(/\s+/g, '');
     var id = String(elId.value || '').replace(/\s+/g, '').toUpperCase();
     var phone = String(elPhone.value || '').replace(/\D/g, '');
-    if (name.length < 2) return err('请填写真实姓名');
+    if (name.length < 2) return err('请填写与身份证一致的姓名');
     if (!/^\d{17}[\dX]$/.test(id)) return err('身份证号需 18 位');
     if (!/^1[3-9]\d{9}$/.test(phone)) return err('手机号格式不正确');
 
